@@ -3,7 +3,7 @@
 
 {% block content %}
     <div class="d-flex justify-content-center">
-        <form class="w-50" method="post" action="{{ url_for('admin.users.balance', user_id=user.id) }}">
+        <form class="col-12 col-md-8 col-lg-6" method="post" action="{{ url_for('admin.users.balance', user_id=user.id) }}">
             {{ form.csrf_token }}
             {{ form.amount.label }}
             <div class="input-group mb-3">

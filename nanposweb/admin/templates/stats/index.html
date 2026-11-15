@@ -9,6 +9,11 @@
     .chart-box { position: relative; height: 260px; }
     .rank-bar { height: 4px; background-color: var(--bs-primary); border-radius: 2px; }
     .stat-tile .stat-delta { font-size: .85rem; margin-top: .25rem; }
+    @media (max-width: 767.98px) {
+        .stat-tile .card-body { padding: .75rem; }
+        .stat-tile .stat-value { font-size: 1.35rem; }
+        .chart-box { height: 200px; }
+    }
 </style>
 {% endblock %}
 
@@ -33,7 +38,7 @@
 
 <!-- Filters -->
 <form method="get" class="row g-2 align-items-end my-3" id="stats-filter">
-    <div class="col-sm-auto">
+    <div class="col-6 col-sm-auto">
         <label class="form-label mb-1" for="year">Year</label>
         <select class="form-select" name="year" id="year">
             <option value="all" {% if year is none %}selected{% endif %}>All time</option>
@@ -42,7 +47,7 @@
             {% endfor %}
         </select>
     </div>
-    <div class="col-sm-auto">
+    <div class="col-6 col-sm-auto">
         <label class="form-label mb-1" for="month">Month</label>
         <select class="form-select" name="month" id="month" {% if year is none %}disabled{% endif %}>
             <option value="">Whole year</option>
@@ -51,7 +56,7 @@
             {% endfor %}
         </select>
     </div>
-    <div class="col-sm-auto">
+    <div class="col-6 col-sm-auto">
         <label class="form-label mb-1" for="products">Products</label>
         <select class="form-select" name="products" id="products">
             {% for key, label in product_groups.items() %}
@@ -64,7 +69,7 @@
             </optgroup>
         </select>
     </div>
-    <div class="col-sm-auto">
+    <div class="col-6 col-sm-auto">
         <label class="form-label mb-1" for="user">User</label>
         <select class="form-select" name="user" id="user">
             <option value="">All users</option>
@@ -165,8 +170,8 @@
     <div class="{{ 'col-12' if selected_user else 'col-lg-6' }}">
         <div class="card h-100"><div class="card-body">
             <h5 class="card-title">Top products</h5>
-            <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>#</th><th>Product</th><th class="text-end">Count</th><th class="text-end">Share</th><th class="text-end">Revenue</th></tr></thead>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>#</th><th>Product</th><th class="text-end">Count</th><th class="text-end d-none d-sm-table-cell">Share</th><th class="text-end">Revenue</th></tr></thead>
                 <tbody>
                 {% for r in stats.products[:top_limit] %}
                 <tr>
@@ -177,20 +182,20 @@
                         <div class="rank-bar mt-1" style="width: {{ (r.count / stats.products[0].count * 100) | round(1) }}%"></div>
                     </td>
                     <td class="text-end">{{ r.count }}</td>
-                    <td class="text-end">{{ '%.0f' | format(r.share * 100) }} %</td>
-                    <td class="text-end">{{ r.amount | format_currency }}</td>
+                    <td class="text-end text-nowrap d-none d-sm-table-cell">{{ '%.0f' | format(r.share * 100) }} %</td>
+                    <td class="text-end text-nowrap">{{ r.amount | format_currency }}</td>
                 </tr>
                 {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
         </div></div>
     </div>
     {% if not selected_user %}
     <div class="col-lg-6">
         <div class="card h-100"><div class="card-body">
             <h5 class="card-title">Top users</h5>
-            <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>#</th><th>User</th><th>Favorite</th><th class="text-end">Count</th><th class="text-end">Spent</th></tr></thead>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>#</th><th>User</th><th class="d-none d-sm-table-cell">Favorite</th><th class="text-end">Count</th><th class="text-end">Spent</th></tr></thead>
                 <tbody>
                 {% for r in stats.users_ranking[:top_limit] %}
                 <tr>
@@ -200,13 +205,13 @@
                            class="text-decoration-none" title="Show statistics for {{ r.name }}">{{ r.name }}</a>
                         <div class="rank-bar mt-1" style="width: {{ (r.count / stats.users_ranking[0].count * 100) | round(1) }}%"></div>
                     </td>
-                    <td class="text-muted">{{ r.favorite }}</td>
+                    <td class="text-muted d-none d-sm-table-cell">{{ r.favorite }}</td>
                     <td class="text-end">{{ r.count }}</td>
-                    <td class="text-end">{{ r.amount | format_currency }}</td>
+                    <td class="text-end text-nowrap">{{ r.amount | format_currency }}</td>
                 </tr>
                 {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
         </div></div>
     </div>
     {% endif %}
@@ -219,7 +224,7 @@
             <h5 class="card-title mb-1">Longest streaks</h5>
             <p class="text-muted small">Consecutive open days with a purchase. Days on which nobody bought anything don't break a streak.</p>
             {% if streaks %}
-            <table class="table table-sm align-middle mb-0">
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
                 <thead><tr><th>#</th><th>User</th><th class="text-end">Days</th><th class="text-end">Period</th></tr></thead>
                 <tbody>
                 {% for s in streaks %}
@@ -227,11 +232,11 @@
                     <td>{{ loop.index }}</td>
                     <td>{{ s.name }}{% if s.ongoing %} <span class="badge text-bg-success"><i class="fa-solid fa-fire"></i> ongoing</span>{% endif %}</td>
                     <td class="text-end fw-semibold">{{ s.days }}</td>
-                    <td class="text-end text-muted">{{ s.start.strftime('%d.%m.%Y') }} – {{ s.end.strftime('%d.%m.%Y') }}</td>
+                    <td class="text-end text-muted text-nowrap">{{ s.start.strftime('%d.%m.%Y') }} –<br class="d-sm-none"> {{ s.end.strftime('%d.%m.%Y') }}</td>
                 </tr>
                 {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
             {% else %}
             <p class="text-muted mb-0">No streaks of two or more days.</p>
             {% endif %}
@@ -242,8 +247,8 @@
             <h5 class="card-title mb-1">Drinking buddies</h5>
             <p class="text-muted small">Days on which two users bought within {{ buddy_minutes }} minutes of each other.</p>
             {% if buddies %}
-            <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>#</th><th>Buddies</th><th class="text-end">Days together</th></tr></thead>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>#</th><th>Buddies</th><th class="text-end"><span class="d-none d-sm-inline">Days together</span><span class="d-sm-none">Days</span></th></tr></thead>
                 <tbody>
                 {% for b in buddies %}
                 <tr>
@@ -255,7 +260,7 @@
                 </tr>
                 {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
             {% else %}
             <p class="text-muted mb-0">No purchases close enough together.</p>
             {% endif %}
@@ -269,8 +274,8 @@
 <div class="card mb-4">
     <div class="card-body">
         <h5 class="card-title">Long-term · {{ product_label }}</h5>
-        <table class="table table-sm align-middle mb-0">
-            <thead><tr><th>Year</th><th class="text-end">Purchases</th><th class="text-end">Days</th><th class="text-end">Per day</th><th class="text-end">Busiest day</th></tr></thead>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Year</th><th class="text-end">Purchases</th><th class="text-end">Days</th><th class="text-end">Per day</th><th class="text-end">Busiest<span class="d-none d-sm-inline"> day</span></th></tr></thead>
             <tbody>
             {% for y in years %}
             <tr>
@@ -283,7 +288,7 @@
             </tr>
             {% endfor %}
             </tbody>
-        </table>
+        </table></div>
     </div>
 </div>
 {% endif %}

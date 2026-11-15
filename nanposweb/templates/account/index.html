@@ -3,7 +3,7 @@
 
 {% block utilbar %}
     <div class="navbar bg-body-tertiary">
-        <div class="container row-cols-auto">
+        <div class="container">
             <div class="row row-cols-auto d-flex ms-auto">
             <div>
                 <span class="nav-link text-body">User: {{ current_user.name }}</span>
@@ -17,6 +17,7 @@
 {% endblock %}
 
 {% block content %}
+    <div class="table-responsive">
     <table class="table table-sm table-hover">
         <thead>
         <tr>
@@ -28,7 +29,7 @@
         <tbody>
         {% for revenue, product_name, admin_name in revenues %}
             <tr>
-                <td>{{ revenue.date.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="text-nowrap">{{ revenue.date.strftime('%Y-%m-%d') }}<span class="d-block d-sm-inline"> {{ revenue.date.strftime('%H:%M') }}</span></td>
                 <td>
                     {% if product_name %}
                         {{ product_name }}
@@ -38,9 +39,10 @@
                         Aufladung / Abbuchung
                     {% endif %}
                 </td>
-                <td class="text-end">{{ macro.render_currency(revenue.amount) }}</td>
+                <td class="text-end text-nowrap">{{ macro.render_currency(revenue.amount) }}</td>
             </tr>
         {% endfor %}
         </tbody>
     </table>
+    </div>
 {% endblock %}

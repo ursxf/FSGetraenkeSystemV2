@@ -10,7 +10,7 @@
 
 {% block content %}
     <div class="d-flex justify-content-center">
-        <form class="w-50" method="post" action="{{ url_for('admin.products.post') }}">
+        <form class="col-12 col-md-8 col-lg-6" method="post" action="{{ url_for('admin.products.post') }}">
             {{ form.csrf_token }}
             {% if edit %}
                 {{ macro.render_field(form.id) }}

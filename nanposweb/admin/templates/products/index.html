@@ -2,17 +2,18 @@
 {% block pagetitle %}Products{% endblock %}
 
 {% block content %}
-    <table class="table">
+    <div class="table-responsive">
+    <table class="table align-middle table-compact-mobile">
         <thead>
         <tr>
             <th scope="col">Name</th>
-            <th scope="col">EAN</th>
-            <th scope="col" class="text-end" style="width: 10rem">Price</th>
-            <th scope="col" class="text-center">Visible</th>
-            <th scope="col" class="text-center">Has Alcohol</th>
-            <th scope="col" class="text-center">Is Food</th>
-            <th scope="col">
-                <div class="row">
+            <th scope="col" class="d-none d-sm-table-cell">EAN</th>
+            <th scope="col" class="text-end price-col">Price</th>
+            <th scope="col" class="text-center"><span class="d-none d-md-inline">Visible</span><span class="d-md-none" title="Visible"><i class="fa-solid fa-eye"></i></span></th>
+            <th scope="col" class="text-center"><span class="d-none d-md-inline">Has Alcohol</span><span class="d-md-none" title="Has Alcohol"><i class="fa-solid fa-beer-mug-empty"></i></span></th>
+            <th scope="col" class="text-center"><span class="d-none d-md-inline">Is Food</span><span class="d-md-none" title="Is Food"><i class="fa-solid fa-burger"></i></span></th>
+            <th scope="col" class="actions-col">
+                <div class="row flex-nowrap">
                     <a role="button" class="btn btn-success btn-sm col mx-1" href="{{ url_for('admin.products.add') }}">
                         <i class="fa-solid fa-plus"></i>
                     </a>
@@ -24,13 +25,13 @@
         {% for product in products %}
             <tr>
                 <td>{{ product.name }}</td>
-                <td>{{ product.ean }}</td>
-                <td class="text-end">{{ product.price | format_currency }}</td>
+                <td class="d-none d-sm-table-cell">{{ product.ean }}</td>
+                <td class="text-end text-nowrap">{{ product.price | format_currency }}</td>
                 <td class="text-center">{{ macro.render_bool(product.visible) }}</td>
                 <td class="text-center">{{ macro.render_bool(product.has_alc) }}</td>
                 <td class="text-center">{{ macro.render_bool(product.is_food) }}</td>
-                <td>
-                    <div class="row">
+                <td class="actions-col">
+                    <div class="row flex-nowrap">
                         <a role="button" class="btn btn-primary btn-sm col mx-1"
                            href="{{ url_for('admin.products.edit', product_id=product.id) }}">
                             <i class="fa-solid fa-pen-to-square"></i>
@@ -45,6 +46,7 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
     {% for product in products %}
         <div class="modal fade" id="delete{{ product.id }}" tabindex="-1">
             <div class="modal-dialog">

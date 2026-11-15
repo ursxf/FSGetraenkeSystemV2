@@ -4,41 +4,38 @@
 {% set alc_icons = ['beer-mug-empty', 'martini-glass', 'wine-bottle'] %}
 
 {% block utilbar %}
-    <div class="navbar bg-body-tertiary">
-        <div class="container row-cols-1 row-cols-lg-auto">
+    {# Phones: compact rows (small text and buttons); from lg on everything sits in one line #}
+    <div class="navbar bg-body-tertiary py-1 py-lg-2">
+        <div class="container column-gap-3 row-gap-1">
             {% if impersonate_user is not none %}
             <div class="d-flex align-items-center me-lg-auto">
                 <i class="fa-solid fa-user-secret text-danger me-1"></i>
                 <span class="text-danger me-3">Impersonating {{ impersonate_user.name }}</span>
-                <a role="button" class="btn btn-danger"
+                <a role="button" class="btn btn-danger btn-sm-mobile"
                    href="{{ url_for('admin.users.pop_impersonate') }}">Disable</a>
             </div>
             {% endif %}
 
             {% if last_revenue is not none %}
-            <div class="d-flex align-items-center">
-                <span class="me-2">Last Buy: {{ last_revenue_product_name }} for {{ macro.render_currency(last_revenue.amount) }} ({{ last_revenue.date.strftime('%Y-%m-%d %H:%M') }})</span>
+            <div class="d-flex align-items-center small-mobile">
+                <span class="me-2">Last Buy: {{ last_revenue_product_name }} for {{ macro.render_currency(last_revenue.amount) }} <span class="text-nowrap">({{ last_revenue.date.strftime('%Y-%m-%d %H:%M') }})</span></span>
                 {%  if last_revenue_cancelable %}
-                <a role="button" class="btn btn-danger" href="{{ url_for('main.quick_cancel') }}">Cancel</a>
+                <a role="button" class="btn btn-danger btn-sm-mobile" href="{{ url_for('main.quick_cancel') }}">Cancel</a>
                 {%  endif %}
             </div>
             {% endif %}
 
-            <div class="row row-cols-1 row-cols-lg-auto d-flex ms-auto">
-            <div>
-                <span class="nav-link text-body">User: {{ user_name }}</span>
-            </div>
-            <div>
-                <span class="nav-link text-body">Balance: {{ macro.render_currency(get_balance(get_user_id())) }}</span>
-            </div>
+            <div class="d-flex flex-wrap align-items-center column-gap-3 ms-lg-auto small-mobile">
+                <span class="py-lg-2">User: {{ user_name }}</span>
+                <span class="py-lg-2">Balance: {{ macro.render_currency(get_balance(get_user_id())) }}</span>
             </div>
 
-            <div class="ms-3 justify-content-end">
+            <div class="ms-auto ms-lg-0">
                 {% if view_all == True %}
-                    <a role="button" class="btn btn-outline-info me-2 active" href="{{ url_for('main.index') }}">View
+                    <a role="button" class="btn btn-outline-info btn-sm-mobile active" href="{{ url_for('main.index') }}">View
                         all</a>
                 {% else %}
-                    <a role="button" class="btn btn-outline-info"
+                    <a role="button" class="btn btn-outline-info btn-sm-mobile"
                        href="{{ url_for('main.index', view_all=True) }}">View all</a>
                 {% endif %}
             </div>
@@ -59,7 +56,7 @@
                 </div>
             </div>
         {% endif %}
-        <div class="row row-cols-lg-4 row-cols-1 g-3">
+        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2 g-lg-3">
         {% for product in products %}
             {% if product.visible or view_all %}
                 {% if product in favorites %}
@@ -68,7 +65,7 @@
                     {% set class = 'btn-outline-primary' %}
                 {% endif %}
                 <div class="d-grid">
-                    <button type="submit" class="btn {{ class }} p-4" name="product_id" value="{{ product.id }}">
+                    <button type="submit" class="btn {{ class }} product-tile p-2 p-lg-4" name="product_id" value="{{ product.id }}">
                     {% if product in favorites %}
                         {% set icon = "star" %}
                     {% elif product.is_food %}
@@ -80,10 +77,11 @@
                             {% set icon = (drink_icons | random) %}
                         {% endif %}
                     {% endif %}
+                        {# Below lg the icon sits above the name, so two tiles fit next to each other on a phone #}
                         <div class="row align-items-center">
-                            <div class="col-3"><i class="fa-solid fa-{{ icon }} fa-3x"></i></div>
-                            <div class="col-9 row align-items-center">
-                                <div class="col-12 mb-2">{{ product.name }}</div>
+                            <div class="col-12 col-lg-3 mb-2 mb-lg-0"><i class="fa-solid fa-{{ icon }} fa-3x product-icon"></i></div>
+                            <div class="col-12 col-lg-9 row align-items-center">
+                                <div class="col-12 mb-1 mb-lg-2 product-name">{{ product.name }}</div>
                                 <div class="col-12">{{ macro.render_currency(product.price) }}</div>
                             </div>
                         </div>

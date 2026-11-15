@@ -2,18 +2,19 @@
 {% block pagetitle %}Users{% endblock %}
 
 {% block content %}
-    <table class="table">
+    <div class="table-responsive">
+    <table class="table align-middle table-compact-mobile">
         <thead>
         <tr>
-            <th scope="col" style="width: 8rem">Impersonate</th>
+            <th scope="col" class="impersonate-col"><span class="d-none d-lg-inline">Impersonate</span><span class="d-lg-none" title="Impersonate"><i class="fa-solid fa-user-secret"></i></span></th>
             <th scope="col">Name</th>
-            <th scope="col" style="width: 9rem">Balance</th>
-            <th scope="col" class="text-center">Card</th>
-            <th scope="col" class="text-center">Admin</th>
-            <th scope="col" class="text-center">PIN</th>
-            <th scope="col" style="width: 8rem">Revenues</th>
-            <th scope="col">
-                <div class="row">
+            <th scope="col" class="balance-col">Balance</th>
+            <th scope="col" class="text-center d-none d-lg-table-cell">Card</th>
+            <th scope="col" class="text-center d-none d-lg-table-cell">Admin</th>
+            <th scope="col" class="text-center d-none d-lg-table-cell">PIN</th>
+            <th scope="col" class="revenues-col"><span class="d-none d-lg-inline">Revenues</span><span class="d-lg-none" title="Revenues"><i class="fa-solid fa-list"></i></span></th>
+            <th scope="col" class="actions-col">
+                <div class="row flex-nowrap">
                     <a role="button" class="btn btn-success btn-sm col mx-1" href="{{ url_for('admin.users.add') }}">
                         <i class="fa-solid fa-plus"></i>
                     </a>
@@ -25,31 +26,31 @@
         {% for user, balance in users %}
             <tr>
                 <td>
-                    <a role="button" class="btn btn-primary btn-sm px-4"
+                    <a role="button" class="btn btn-primary btn-sm px-2 px-lg-4"
                        href="{{ url_for('admin.users.impersonate', user_id=user.id) }}">
                         <i class="fa-solid fa-user-secret"></i>
                     </a>
                 </td>
                 <td>{{ user.name }}</td>
-                <td class="text-end">
+                <td class="text-end text-nowrap">
                     {{ macro.render_currency(balance) }}
-                    <a role="button" class="btn btn-success btn-sm ms-2"
+                    <a role="button" class="btn btn-success btn-sm ms-1 ms-lg-2"
                        href="{{ url_for('admin.users.balance', user_id=user.id) }}">
-                        <i class="fa-solid fa-plus-minus px-1"></i>
+                        <i class="fa-solid fa-plus-minus px-lg-1"></i>
                     </a>
                 </td>
-                <td class="text-center">{% if user.cards %}
+                <td class="text-center d-none d-lg-table-cell">{% if user.cards %}
                     <i class="fa-solid fa-id-card-clip"></i>{% if user.cards | length > 1 %} {{ user.cards | length }}{% endif %}{% endif %}</td>
-                <td class="text-center">{{ macro.render_bool(user.isop) }}</td>
-                <td class="text-center">{% if user.pin is not none %}<i class="fa-solid fa-lock"></i>{% endif %}</td>
+                <td class="text-center d-none d-lg-table-cell">{{ macro.render_bool(user.isop) }}</td>
+                <td class="text-center d-none d-lg-table-cell">{% if user.pin is not none %}<i class="fa-solid fa-lock"></i>{% endif %}</td>
                 <td>
-                    <a role="button" class="btn btn-primary btn-sm px-4"
+                    <a role="button" class="btn btn-primary btn-sm px-2 px-lg-4"
                        href="{{ url_for('admin.users.revenues', user_id=user.id) }}">
                         <i class="fa-solid fa-list"></i>
                     </a>
                 </td>
-                <td>
-                    <div class="row">
+                <td class="actions-col stack-mobile">
+                    <div class="row flex-nowrap">
                         <a role="button" class="btn btn-primary btn-sm col mx-1"
                            href="{{ url_for('admin.users.edit', user_id=user.id) }}">
                             <i class="fa-solid fa-pen-to-square"></i>
@@ -64,6 +65,7 @@
         {% endfor %}
         </tbody>
     </table>
+    </div>
     {% for user, _balance in users %}
         <div class="modal fade" id="delete{{ user.id }}" tabindex="-1">
             <div class="modal-dialog">

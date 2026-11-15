@@ -3,16 +3,16 @@
 
 {% block content %}
     <div class="d-flex justify-content-center">
-        <form class="w-50" method="post" action="{{ url_for('account.pin') }}">
+        <form class="col-12 col-md-8 col-lg-6" method="post" action="{{ url_for('account.pin') }}">
             {{ form.csrf_token }}
             <div class="row g-3 mb-3">
-                <div class="col-9">
+                <div class="col-12 col-sm-9">
                     <div class="form-floating">
                         {{ form.old_pin(class="form-control") }}
                         {{ form.old_pin.label }}
                     </div>
                 </div>
-                <div class="col-3 p-3">
+                <div class="col-12 col-sm-3 pt-0 p-sm-3">
                     <div class="form-check">
                         {{ form.unset_pin(class="form-check-input") }}
                         {{ form.unset_pin.label }}

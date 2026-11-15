@@ -35,3 +35,85 @@ footer > div > div > div > a {
 footer > div > div > div > a:hover {
     text-decoration: underline;
 }
+
+/* Phones and tablets (below the lg breakpoint) */
+@media (max-width: 991.98px) {
+    /* Product tiles: icon above the name, two or three tiles per row */
+    .product-tile .product-icon {
+        font-size: 2em;
+    }
+
+    .product-tile .row .row {
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    .product-tile .product-name {
+        overflow-wrap: anywhere;
+        hyphens: auto;
+    }
+
+    /* Compact info bar above the products */
+    .small-mobile {
+        font-size: .875em;
+    }
+
+    .btn-sm-mobile {
+        --bs-btn-padding-y: .25rem;
+        --bs-btn-padding-x: .5rem;
+        --bs-btn-font-size: .875rem;
+        --bs-btn-border-radius: var(--bs-border-radius-sm);
+    }
+}
+
+/* Admin tables: keep the button rows inside their cell (no negative row margins),
+   otherwise .table-responsive shows a scrollbar */
+.actions-col .row {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+/* Admin tables: fixed column widths only where there is room for them */
+@media (min-width: 768px) {
+    .price-col {
+        width: 10rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .impersonate-col,
+    .revenues-col {
+        width: 8rem;
+    }
+
+    .balance-col {
+        width: 9rem;
+    }
+}
+
+/* Phones (below the md breakpoint) */
+@media (max-width: 767.98px) {
+    main > .container {
+        padding-bottom: 1rem;
+    }
+
+    /* Tighter cells so the admin tables fit on a phone */
+    .table-compact-mobile > :not(caption) > * > * {
+        padding: .5rem .25rem;
+    }
+
+    .table-compact-mobile .actions-col .row {
+        gap: .25rem;
+    }
+
+    /* Users table: edit / delete above each other, otherwise it is too wide for a phone */
+    .table-compact-mobile .actions-col.stack-mobile .row {
+        flex-direction: column;
+    }
+
+    .table-compact-mobile .actions-col .btn {
+        min-width: 2rem;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+}
