@@ -36,6 +36,7 @@ from __future__ import annotations
 import importlib.util
 import logging
 import os
+import random
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -79,6 +80,9 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     # Show a "please pay" banner on the product screen when the balance is at
     # or below this value (euros).  None disables the banner.
     'DEBT_WARNING_THRESHOLD': -30,
+    # Folder with shame sounds, a random one is played each time.  Falls back
+    # to SHAME_SOUND_FILE while the folder is missing or empty.
+    'SHAME_SOUND_DIR': 'sounds/shame',
     'SHAME_SOUND_FILE': 'sounds/shame.mp3',
     # Sounds played after a top-up in the admin panel: the big one when more
     # than TOPUP_BIG_THRESHOLD euros are added, the normal one otherwise.
@@ -87,12 +91,14 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'TOPUP_BIG_SOUND_FILE': 'sounds/money.mp3',
 }
 
-# Sound name (see /sound/<name>) -> config key of the file to play
+# Sound name (see /sound/<name>) -> config keys of the file or folder to play,
+# the first one that yields a file wins.  For a folder a random file is used.
 SOUND_FILES = {
-    'shame': 'SHAME_SOUND_FILE',
-    'topup': 'TOPUP_SOUND_FILE',
-    'topup_big': 'TOPUP_BIG_SOUND_FILE',
+    'shame': ('SHAME_SOUND_DIR', 'SHAME_SOUND_FILE'),
+    'topup': ('TOPUP_SOUND_FILE',),
+    'topup_big': ('TOPUP_BIG_SOUND_FILE',),
 }
+SOUND_EXTENSIONS = ('.mp3', '.ogg', '.wav', '.m4a', '.aac', '.flac', '.opus', '.webm')
 
 # ---------------------------------------------------------------------------
 # Shared application state (protected by _state_lock)
@@ -650,19 +656,38 @@ def _topup_sound(amount: float) -> str:
     return 'topup'
 
 
+def _sound_path(name: str) -> Optional[str]:
+    """Return the file to play for *name*, picking a random one from a folder."""
+    for key in SOUND_FILES[name]:
+        path = _config.get(key, _DEFAULT_CONFIG.get(key))
+        if not path:
+            continue
+        if not os.path.isabs(path):
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+        if os.path.isdir(path):
+            files = [
+                os.path.join(path, f) for f in os.listdir(path)
+                if f.lower().endswith(SOUND_EXTENSIONS) and os.path.isfile(os.path.join(path, f))
+            ]
+            if files:
+                return random.choice(files)  # noqa: S311
+        elif os.path.isfile(path):
+            return path
+    return None
+
+
 @app.route('/sound/<name>')
 def sound(name: str) -> Response:
     """Serve the configured sound file for *name* (see ``SOUND_FILES``)."""
     if name not in SOUND_FILES:
         abort(404)
-    key = SOUND_FILES[name]
-    path = _config.get(key) or _DEFAULT_CONFIG[key]
-    if not os.path.isabs(path):
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
-    if not os.path.isfile(path):
-        logger.warning('Sound file not found: %s', path)
+    path = _sound_path(name)
+    if path is None:
+        logger.warning('No sound file found for %s', name)
         abort(404)
-    return send_file(path)
+    response = send_file(path)
+    response.headers['Cache-Control'] = 'no-store'  # a folder yields a different file each time
+    return response
 
 
 @app.route('/admin/balance', methods=['POST'])

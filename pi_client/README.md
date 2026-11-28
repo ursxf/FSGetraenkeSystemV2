@@ -136,11 +136,13 @@ For kiosk mode on Raspberry Pi OS with a touchscreen, add this to
 
 When a purchase leaves the buyer's balance at or below `SHAME_THRESHOLD`
 (euros, e.g. `-10`), the success screen shows "Shame! Shame! Shame!" and the
-kiosk browser plays the sound file configured in `SHAME_SOUND_FILE`
-(default `sounds/shame.mp3`, not shipped with the repository).
+kiosk browser plays a random sound from the folder `SHAME_SOUND_DIR`
+(default `sounds/shame/`, not shipped with the repository).  While that folder
+is missing or empty, the single file `SHAME_SOUND_FILE` is played instead.
 
 ```python
 SHAME_THRESHOLD = -10
+SHAME_SOUND_DIR = 'sounds/shame'
 SHAME_SOUND_FILE = 'sounds/shame.mp3'
 ```
 

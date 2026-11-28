@@ -46,8 +46,12 @@ DEBT_WARNING_THRESHOLD = -30
 # balance at or below this value (euros, e.g. -10). Set to None to disable.
 SHAME_THRESHOLD = None
 
-# Sound file played by the kiosk browser (relative to this directory or absolute).
-# The file is not shipped with the repository – put your own mp3 there.
+# Folder with shame sounds (relative to this directory or absolute). Each time a
+# random file (mp3, ogg, wav, …) from it is played. The files are not shipped
+# with the repository – put your own there.
+SHAME_SOUND_DIR = 'sounds/shame'
+
+# Single sound file used while SHAME_SOUND_DIR is missing or empty.
 SHAME_SOUND_FILE = 'sounds/shame.mp3'
 
 # ---- Top-up sounds ------------------------------------------------------
