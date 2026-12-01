@@ -8,9 +8,7 @@
 
 {% block extra_head %}
 <style>
-    .brainrot { display: flex; flex: 1 1 0; min-height: 0; background: #000; }
-    .brainrot-side { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; background: #111; }
-    .brainrot-side video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+    .brainrot { display: flex; justify-content: center; position: relative; flex: 1 1 0; min-height: 0; background: #000; }
     /* 9:16 feed, header height subtracted */
     .brainrot-feed { flex: 0 0 auto; width: min(60vw, calc((100vh - 4rem) * 9 / 16)); position: relative; touch-action: none; }
     .brainrot-feed video, .brainrot-feed iframe { position: absolute; width: 100%; height: 100%; border: 0; object-fit: contain; }
@@ -21,19 +19,15 @@
 
 {% block content %}
 <div class="brainrot">
-    <div class="brainrot-side"><video class="gameplay" muted playsinline></video></div>
     <div class="brainrot-feed" id="feed">
         <div class="text-white text-center p-4" id="feed-empty" hidden>
             Keine Videos gefunden.<br>Lege Dateien in den Ordner „reels“ oder Links in „links.txt“ ab.
         </div>
     </div>
-    <div class="brainrot-side">
-        <video class="gameplay" muted playsinline></video>
-        <!-- Outside the feed: embedded players swallow touches and swipes -->
-        <div class="brainrot-nav">
-            <button type="button" class="btn btn-light rounded-circle" onclick="step(-1)" aria-label="Vorheriges Video">▲</button>
-            <button type="button" class="btn btn-light rounded-circle" onclick="step(1)" aria-label="Nächstes Video">▼</button>
-        </div>
+    <!-- Outside the feed: embedded players swallow touches and swipes -->
+    <div class="brainrot-nav">
+        <button type="button" class="btn btn-light rounded-circle" onclick="step(-1)" aria-label="Vorheriges Video">▲</button>
+        <button type="button" class="btn btn-light rounded-circle" onclick="step(1)" aria-label="Nächstes Video">▼</button>
     </div>
 </div>
 {% endblock %}
@@ -41,7 +35,6 @@
 {% block extra_script %}
 <script>
     const items = {{ items | tojson }};
-    const gameplay = {{ gameplay | tojson }};
     const volume = {{ volume }};
     const feed = document.getElementById('feed');
     let position = 0;
@@ -120,28 +113,12 @@
         if (Math.abs(distance) > 60) step(distance > 0 ? 1 : -1);
     });
 
-    /* Gameplay left and right, each side starts at a different video */
-    const sides = [...document.querySelectorAll('.gameplay')];
-    sides.forEach((video, side) => {
-        if (!gameplay.length) return;
-        let index = side % gameplay.length;
-        let broken = 0;
-        const play = () => {
-            video.src = gameplay[index];
-            if (displayOn) video.play().catch(() => {});
-        };
-        const next = () => { index = (index + 1) % gameplay.length; play(); };
-        video.addEventListener('playing', () => { broken = 0; });
-        video.addEventListener('ended', next);
-        video.addEventListener('error', () => { if (++broken < gameplay.length) next(); });
-        play();
-    });
-
     function setDisplay(on) {
         if (on === displayOn) return;
         displayOn = on;
-        const videos = player && player.tagName === 'VIDEO' ? [...sides, player] : sides;
-        videos.forEach((video) => { if (on) video.play().catch(() => {}); else video.pause(); });
+        if (player && player.tagName === 'VIDEO') {
+            if (on) player.play().catch(() => {}); else player.pause();
+        }
         if (player && player.tagName === 'IFRAME') {
             if (items[position].type === 'tiktok') tiktok(on ? 'play' : 'pause');
             else show();    // Instagram has no player API: reload to stop it

@@ -1,11 +1,8 @@
-/* Gameplay left and right of the TikTok feed, pause and volume control. */
-const seed = Math.floor(Math.random() * 1000);
-const sides = ['left', 'right'].map((side, i) => {
-    const frame = document.createElement('iframe');
-    frame.className = 'nanpos-side nanpos-' + side;
-    frame.allow = 'autoplay';
-    frame.src = chrome.runtime.getURL('side.html') + '#' + (seed + i);
-    return frame;
+/* Reduces TikTok to the feed (menus covered), pause and volume control. */
+const sides = ['left', 'right'].map((side) => {
+    const cover = document.createElement('div');
+    cover.className = 'nanpos-side nanpos-' + side;
+    return cover;
 });
 
 const nav = document.createElement('div');

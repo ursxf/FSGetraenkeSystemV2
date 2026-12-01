@@ -8,8 +8,5 @@
     "background": { "service_worker": "background.js" },
     "content_scripts": [
         { "matches": ["https://www.tiktok.com/*"], "js": ["content.js"], "css": ["content.css"] }
-    ],
-    "web_accessible_resources": [
-        { "resources": ["side.html"], "matches": ["https://www.tiktok.com/*"] }
     ]
 }

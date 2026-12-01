@@ -161,23 +161,21 @@ While the shame sound plays, the "Zurück" button is hidden so it cannot be cut 
 ## Brainrot mode
 
 Admins can switch it on and off in the admin panel.  It replaces the idle screen
-with a vertical video feed and gameplay videos on both sides; scanning a card
-works as usual.  It is off after a restart.  Content (not shipped, no restart needed):
+with a vertical video feed; scanning a card works as usual.  It is off after a restart.  Content (not shipped, no restart needed):
 
 - `videos/reels/` – vertical videos for the feed (mp4, webm)
-- `videos/gameplay/` – muted videos for the left and right side
 - `videos/links.txt` – one TikTok (`https://www.tiktok.com/@name/video/123`) or
   Instagram (`https://www.instagram.com/reel/abc/`) link per line, `#` for comments
 
-With `BRAINROT_TIKTOK = True` (default) the kiosk opens the real TikTok feed instead,
-with the gameplay on both sides.  This needs the extension in `kiosk_extension/`; start
+With `BRAINROT_TIKTOK = True` (default) the kiosk opens the real TikTok feed instead.
+This needs the extension in `kiosk_extension/`; start
 Chromium with `--load-extension=/path/to/pi_client/kiosk_extension` (set up by
 `setup_pi_lite.sh`).  It expects the client on port 8080.  Without the extension, or while
 TikTok does not load, the feed from the files and links above is shown.
 
 Personal TikTok/Instagram feeds cannot be embedded in that feed.  TikToks play on their own,
 Instagram reels have to be started by tapping and do not advance automatically.
-Use H.264 with at most 720p – up to three videos play at once.
+Use H.264 for local videos.
 
 ## Top-up sounds
 

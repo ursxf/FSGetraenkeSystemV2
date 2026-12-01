@@ -92,7 +92,7 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'TOPUP_BIG_THRESHOLD': 30,
     'TOPUP_SOUND_FILE': 'sounds/kaching.mp3',
     'TOPUP_BIG_SOUND_FILE': 'sounds/money.mp3',
-    # Folder with the content of the brainrot mode: reels/, gameplay/, links.txt
+    # Folder with the content of the brainrot mode: reels/, links.txt
     'BRAINROT_DIR': 'videos',
     # Volume of the brainrot videos in percent
     'BRAINROT_VOLUME': 50,
@@ -503,10 +503,8 @@ def index() -> Union[str, Response]:
 
     if mode == 'idle' and _state['brainrot']:
         items = _brainrot_items()
-        gameplay = [url_for('brainrot_video', kind='gameplay', name=n) for n in _brainrot_videos('gameplay')]
         random.shuffle(items)
-        random.shuffle(gameplay)
-        return render_template('brainrot.html', items=items, gameplay=gameplay, volume=_brainrot_volume())
+        return render_template('brainrot.html', items=items, volume=_brainrot_volume())
     if mode == 'idle':
         calendars = _config.get('CALENDARS', _DEFAULT_CONFIG['CALENDARS'])
         return render_template(
@@ -568,10 +566,10 @@ def _brainrot_volume() -> float:
     return max(0.0, min(volume, 100.0)) / 100
 
 
-def _brainrot_videos(kind: str) -> list[str]:
-    """Return the names of the video files in the sub folder *kind*."""
+def _brainrot_reels() -> list[str]:
+    """Return the names of the local video files."""
     try:
-        return sorted(f for f in os.listdir(os.path.join(_brainrot_dir(), kind)) if f.lower().endswith(VIDEO_EXTENSIONS))
+        return sorted(f for f in os.listdir(os.path.join(_brainrot_dir(), 'reels')) if f.lower().endswith(VIDEO_EXTENSIONS))
     except OSError:
         return []
 
@@ -579,7 +577,7 @@ def _brainrot_videos(kind: str) -> list[str]:
 def _brainrot_items() -> list[dict[str, str]]:
     """Return the feed: local reels and the TikTok/Instagram links from links.txt."""
     items = [
-        {'type': 'video', 'src': url_for('brainrot_video', kind='reels', name=n)} for n in _brainrot_videos('reels')
+        {'type': 'video', 'src': url_for('brainrot_video', name=n)} for n in _brainrot_reels()
     ]
     try:
         with open(os.path.join(_brainrot_dir(), 'links.txt'), encoding='utf-8-sig', errors='replace') as file:
@@ -599,18 +597,12 @@ def _brainrot_items() -> list[dict[str, str]]:
     return items
 
 
-@app.route('/brainrot/<any(reels, gameplay):kind>/<name>')
-def brainrot_video(kind: str, name: str) -> Response:
+@app.route('/brainrot/reels/<name>')
+def brainrot_video(name: str) -> Response:
     """Serve a local video (supports range requests)."""
     if not name.lower().endswith(VIDEO_EXTENSIONS):
         abort(404)
-    return send_from_directory(os.path.join(_brainrot_dir(), kind), name)
-
-
-@app.route('/api/brainrot/gameplay')
-def brainrot_gameplay() -> Response:
-    """Return the gameplay videos (used by the browser extension)."""
-    return jsonify([url_for('brainrot_video', kind='gameplay', name=n) for n in _brainrot_videos('gameplay')])
+    return send_from_directory(os.path.join(_brainrot_dir(), 'reels'), name)
 
 
 @app.route('/api/brainrot/touch', methods=['POST'])

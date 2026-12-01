@@ -2,7 +2,7 @@
 .nanpos-side {
     position: fixed !important; top: 0; bottom: 0; z-index: 2147483000;
     width: calc((100vw - (100vh - 32px) * 9 / 16) / 2) !important; height: 100vh !important;
-    border: 0 !important; background: #111;
+    background: #000;
 }
 .nanpos-left { left: 0; }
 .nanpos-right { right: 0; }
