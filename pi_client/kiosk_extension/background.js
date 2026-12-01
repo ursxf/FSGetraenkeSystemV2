@@ -52,7 +52,7 @@ async function tick() {
     } else if (now - lastSign > LOAD_TIMEOUT) {
         blockedUntil = now + RETRY_AFTER;
     } else {
-        chrome.tabs.sendMessage(tab.id, { displayOn: state.display_on, volume: state.brainrot_volume, muted: state.brainrot_muted }).catch(() => {});
+        chrome.tabs.sendMessage(tab.id, { displayOn: state.display_on, volume: state.brainrot_volume }).catch(() => {});
     }
 }
 
