@@ -42,7 +42,7 @@ DEBT_WARNING_THRESHOLD = -30
 
 # ---- Shame sound -------------------------------------------------------
 
-# Play the "Shame! Shame! Shame!" sound when a purchase leaves the buyer's
+# Play a shame sound and ask to top up when a purchase leaves the buyer's
 # balance at or below this value (euros, e.g. -10). Set to None to disable.
 SHAME_THRESHOLD = None
 
@@ -53,6 +53,11 @@ SHAME_SOUND_DIR = 'sounds/shame'
 
 # Single sound file used while SHAME_SOUND_DIR is missing or empty.
 SHAME_SOUND_FILE = 'sounds/shame.mp3'
+
+# ---- Sound volume -------------------------------------------------------
+
+# Volume of all sounds in percent (0 = silent, 100 = full volume).
+SOUND_VOLUME = 50
 
 # ---- Top-up sounds ------------------------------------------------------
 

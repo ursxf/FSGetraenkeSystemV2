@@ -5,8 +5,9 @@
 {% block content %}
 <div class="d-flex flex-column align-items-center justify-content-center flex-fill text-center p-4">
     {% if sound == 'shame' %}
-    <div class="display-1 mb-4">🔔</div>
-    <h2 class="text-danger fw-bold mb-3">Shame! Shame! Shame!</h2>
+    <div class="display-1 mb-4">💸</div>
+    <h2 class="text-danger fw-bold mb-3">Zeit zum Aufladen!</h2>
+    <p class="fs-4 mb-3">Dein Kauf wurde gebucht, aber dein Guthaben ist zu niedrig.<br>Bitte lade es bald wieder auf.</p>
     {% elif mode == 'success' %}
     <div class="display-1 mb-4">✅</div>
     <h2 class="text-success fw-bold mb-3">Erfolgreich!</h2>
@@ -40,6 +41,7 @@
         /* Let the sound finish before returning to idle (capped at 30 s) */
         let timer = setTimeout(returnToIdle, 30000);
         resultSound.addEventListener('ended', () => setTimeout(returnToIdle, 500));
+        resultSound.volume = {{ volume }};
         resultSound.play().catch(() => {
             /* Sound could not be played – nothing to protect, allow going back */
             document.getElementById('back-button').classList.remove('invisible');

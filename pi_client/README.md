@@ -135,7 +135,7 @@ For kiosk mode on Raspberry Pi OS with a touchscreen, add this to
 ## Shame sound
 
 When a purchase leaves the buyer's balance at or below `SHAME_THRESHOLD`
-(euros, e.g. `-10`), the success screen shows "Shame! Shame! Shame!" and the
+(euros, e.g. `-10`), the success screen asks the buyer to top up and the
 kiosk browser plays a random sound from the folder `SHAME_SOUND_DIR`
 (default `sounds/shame/`, not shipped with the repository).  While that folder
 is missing or empty, the single file `SHAME_SOUND_FILE` is played instead.
@@ -153,6 +153,10 @@ behaves like a normal success screen.
 The purchase itself is booked as usual – the sound is only played afterwards.
 
 While the shame sound plays, the "Zurück" button is hidden so it cannot be cut short.
+
+## Sound volume
+
+`SOUND_VOLUME` sets the volume of all sounds in percent (default `50`).
 
 ## Top-up sounds
 

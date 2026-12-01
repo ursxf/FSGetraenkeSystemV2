@@ -84,6 +84,8 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     # to SHAME_SOUND_FILE while the folder is missing or empty.
     'SHAME_SOUND_DIR': 'sounds/shame',
     'SHAME_SOUND_FILE': 'sounds/shame.mp3',
+    # Volume of all sounds in percent (0 = silent, 100 = full volume).
+    'SOUND_VOLUME': 50,
     # Sounds played after a top-up in the admin panel: the big one when more
     # than TOPUP_BIG_THRESHOLD euros are added, the normal one otherwise.
     'TOPUP_BIG_THRESHOLD': 30,
@@ -509,7 +511,9 @@ def index() -> Union[str, Response]:
         with _state_lock:
             msg = _state['message']
             sound = _state['sound'] if mode == 'success' else None
-        return render_template('result.html', mode=mode, message=msg, sound=sound)
+        volume = float(_config.get('SOUND_VOLUME', _DEFAULT_CONFIG['SOUND_VOLUME']))
+        volume = max(0.0, min(volume, 100.0)) / 100
+        return render_template('result.html', mode=mode, message=msg, sound=sound, volume=volume)
 
     return redirect(url_for('index'))
 
