@@ -96,6 +96,8 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'BRAINROT_DIR': 'videos',
     # Volume of the brainrot videos in percent
     'BRAINROT_VOLUME': 50,
+    # Show the real TikTok feed (needs the browser extension in kiosk_extension/)
+    'BRAINROT_TIKTOK': True,
 }
 
 # Sound name (see /sound/<name>) -> config keys of the file or folder to play,
@@ -504,9 +506,7 @@ def index() -> Union[str, Response]:
         gameplay = [url_for('brainrot_video', kind='gameplay', name=n) for n in _brainrot_videos('gameplay')]
         random.shuffle(items)
         random.shuffle(gameplay)
-        volume = float(_config.get('BRAINROT_VOLUME', _DEFAULT_CONFIG['BRAINROT_VOLUME']))
-        volume = max(0.0, min(volume, 100.0)) / 100
-        return render_template('brainrot.html', items=items, gameplay=gameplay, volume=volume)
+        return render_template('brainrot.html', items=items, gameplay=gameplay, volume=_brainrot_volume())
     if mode == 'idle':
         calendars = _config.get('CALENDARS', _DEFAULT_CONFIG['CALENDARS'])
         return render_template(
@@ -546,6 +546,8 @@ def api_state() -> Response:
             'mode': _state['mode'],
             'version': _state['_version'],
             'brainrot': _state['brainrot'],
+            'brainrot_tiktok': bool(_config.get('BRAINROT_TIKTOK', _DEFAULT_CONFIG['BRAINROT_TIKTOK'])),
+            'brainrot_volume': _brainrot_volume(),
             'display_on': _display_manager is None or _display_manager.is_on,
         })
 
@@ -558,6 +560,12 @@ def api_state() -> Response:
 def _brainrot_dir() -> str:
     path = _config.get('BRAINROT_DIR') or _DEFAULT_CONFIG['BRAINROT_DIR']
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+
+
+def _brainrot_volume() -> float:
+    """Return the volume of the videos between 0 and 1."""
+    volume = float(_config.get('BRAINROT_VOLUME', _DEFAULT_CONFIG['BRAINROT_VOLUME']))
+    return max(0.0, min(volume, 100.0)) / 100
 
 
 def _brainrot_videos(kind: str) -> list[str]:
@@ -597,6 +605,12 @@ def brainrot_video(kind: str, name: str) -> Response:
     if not name.lower().endswith(VIDEO_EXTENSIONS):
         abort(404)
     return send_from_directory(os.path.join(_brainrot_dir(), kind), name)
+
+
+@app.route('/api/brainrot/gameplay')
+def brainrot_gameplay() -> Response:
+    """Return the gameplay videos (used by the browser extension)."""
+    return jsonify([url_for('brainrot_video', kind='gameplay', name=n) for n in _brainrot_videos('gameplay')])
 
 
 @app.route('/api/brainrot/touch', methods=['POST'])

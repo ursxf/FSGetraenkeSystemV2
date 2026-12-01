@@ -169,7 +169,13 @@ works as usual.  It is off after a restart.  Content (not shipped, no restart ne
 - `videos/links.txt` – one TikTok (`https://www.tiktok.com/@name/video/123`) or
   Instagram (`https://www.instagram.com/reel/abc/`) link per line, `#` for comments
 
-The personal TikTok/Instagram feeds cannot be embedded.  TikToks play on their own,
+With `BRAINROT_TIKTOK = True` (default) the kiosk opens the real TikTok feed instead,
+with the gameplay on both sides.  This needs the extension in `kiosk_extension/`; start
+Chromium with `--load-extension=/path/to/pi_client/kiosk_extension` (set up by
+`setup_pi_lite.sh`).  It expects the client on port 8080.  Without the extension, or while
+TikTok does not load, the feed from the files and links above is shown.
+
+Personal TikTok/Instagram feeds cannot be embedded in that feed.  TikToks play on their own,
 Instagram reels have to be started by tapping and do not advance automatically.
 Use H.264 with at most 720p – up to three videos play at once.
 

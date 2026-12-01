@@ -73,7 +73,7 @@ plugins = autostart
 
 [autostart]
 # Wait a few seconds to ensure the python app is up and running
-chromium = sh -c 'sleep 5 && chromium --noerrdialogs --disable-infobars --autoplay-policy=no-user-gesture-required --kiosk http://localhost:8080'
+chromium = sh -c 'sleep 5 && chromium --noerrdialogs --disable-infobars --autoplay-policy=no-user-gesture-required --load-extension=$CLIENT_DIR/kiosk_extension --kiosk http://localhost:8080'
 EOF
 sudo chown -R $USER:$USER "$USER_HOME/.config"
 

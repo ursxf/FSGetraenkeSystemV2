@@ -1,0 +1,17 @@
+/* TikTok centers the 9:16 video with 16px margin above and below */
+.nanpos-side {
+    position: fixed !important; top: 0; bottom: 0; z-index: 2147483000;
+    width: calc((100vw - (100vh - 32px) * 9 / 16) / 2) !important; height: 100vh !important;
+    border: 0 !important; background: #111;
+}
+.nanpos-left { left: 0; }
+.nanpos-right { right: 0; }
+.nanpos-banner .nanpos-side { height: calc(100vh - 240px) !important; }
+.nanpos-nav {
+    position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+    z-index: 2147483001; display: grid; gap: 20px;
+}
+.nanpos-nav button {
+    width: 80px; height: 80px; border: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .85); color: #111; font-size: 28px;
+}

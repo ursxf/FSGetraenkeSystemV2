@@ -65,6 +65,9 @@ SOUND_VOLUME = 50
 BRAINROT_DIR = 'videos'
 # Volume of the videos in percent. Embedded TikToks only know on (> 0) and off.
 BRAINROT_VOLUME = 50
+# Show the real TikTok feed in the middle (needs the browser extension, see README).
+# False: only play the files and links from BRAINROT_DIR.
+BRAINROT_TIKTOK = True
 
 # ---- Top-up sounds ------------------------------------------------------
 
