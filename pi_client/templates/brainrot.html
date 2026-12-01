@@ -28,6 +28,7 @@
     <div class="brainrot-nav">
         <button type="button" class="btn btn-light rounded-circle" onclick="step(-1)" aria-label="Vorheriges Video">▲</button>
         <button type="button" class="btn btn-light rounded-circle" onclick="step(1)" aria-label="Nächstes Video">▼</button>
+        <button type="button" class="btn btn-light rounded-circle" id="mute" aria-label="Ton an/aus"></button>
     </div>
 </div>
 {% endblock %}
@@ -36,6 +37,7 @@
 <script>
     const items = {{ items | tojson }};
     const volume = {{ volume }};
+    let muted = {{ muted | tojson }};
     const feed = document.getElementById('feed');
     let position = 0;
     let failures = 0;       // consecutive broken videos, stops endless skipping
@@ -66,6 +68,7 @@
             player = document.createElement('video');
             player.playsInline = true;
             player.volume = volume;
+            player.muted = muted;
             const video = player;
             video.addEventListener('playing', () => { failures = 0; });
             video.addEventListener('ended', () => { if (video === player) step(1); });
@@ -93,7 +96,7 @@
         if (event.origin !== 'https://www.tiktok.com' || !player || event.source !== player.contentWindow) return;
         const data = event.data || {};
         if (data.type === 'onPlayerReady') {
-            tiktok(volume > 0 ? 'unMute' : 'mute');
+            tiktok(volume > 0 && !muted ? 'unMute' : 'mute');
             if (displayOn) tiktok('play');
         } else if (data.type === 'onStateChange') {
             if (data.value === 1) failures = 0;
@@ -111,6 +114,18 @@
         const distance = startY - event.clientY;
         startY = null;
         if (Math.abs(distance) > 60) step(distance > 0 ? 1 : -1);
+    });
+
+    const muteButton = document.getElementById('mute');
+    function applyMute() {
+        muteButton.textContent = muted ? '🔇' : '🔊';
+        if (player && player.tagName === 'VIDEO') player.muted = muted;
+        else tiktok(muted || volume === 0 ? 'mute' : 'unMute');
+    }
+    muteButton.addEventListener('click', () => {
+        muted = !muted;
+        applyMute();
+        fetch('/api/brainrot/mute', { method: 'POST', body: new URLSearchParams({ muted }) }).catch(() => {});
     });
 
     function setDisplay(on) {
@@ -137,5 +152,6 @@
     }, 500);
 
     show();
+    applyMute();
 </script>
 {% endblock %}

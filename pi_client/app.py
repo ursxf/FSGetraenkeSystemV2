@@ -136,6 +136,7 @@ _state: dict[str, Any] = {
     'sound': None,        # sound played on the success screen (key of SOUND_FILES)
     'last_activity': time.monotonic(),
     'brainrot': False,    # show the brainrot mode instead of the idle screen
+    'brainrot_muted': False,
     '_version': 0,        # incremented on every state change for polling
 }
 
@@ -504,7 +505,7 @@ def index() -> Union[str, Response]:
     if mode == 'idle' and _state['brainrot']:
         items = _brainrot_items()
         random.shuffle(items)
-        return render_template('brainrot.html', items=items, volume=_brainrot_volume())
+        return render_template('brainrot.html', items=items, volume=_brainrot_volume(), muted=_state['brainrot_muted'])
     if mode == 'idle':
         calendars = _config.get('CALENDARS', _DEFAULT_CONFIG['CALENDARS'])
         return render_template(
@@ -546,6 +547,7 @@ def api_state() -> Response:
             'brainrot': _state['brainrot'],
             'brainrot_tiktok': bool(_config.get('BRAINROT_TIKTOK', _DEFAULT_CONFIG['BRAINROT_TIKTOK'])),
             'brainrot_volume': _brainrot_volume(),
+            'brainrot_muted': _state['brainrot_muted'],
             'display_on': _display_manager is None or _display_manager.is_on,
         })
 
@@ -603,6 +605,14 @@ def brainrot_video(name: str) -> Response:
     if not name.lower().endswith(VIDEO_EXTENSIONS):
         abort(404)
     return send_from_directory(os.path.join(_brainrot_dir(), 'reels'), name)
+
+
+@app.route('/api/brainrot/mute', methods=['POST'])
+def brainrot_mute() -> Response:
+    """Mute or unmute the brainrot videos (the other sounds are not affected)."""
+    with _state_lock:
+        _state['brainrot_muted'] = request.form.get('muted') == 'true'
+    return jsonify({'ok': True})
 
 
 @app.route('/api/brainrot/touch', methods=['POST'])

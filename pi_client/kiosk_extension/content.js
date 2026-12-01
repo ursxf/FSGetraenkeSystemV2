@@ -1,10 +1,4 @@
-/* Reduces TikTok to the feed (menus covered), pause and volume control. */
-const sides = ['left', 'right'].map((side) => {
-    const cover = document.createElement('div');
-    cover.className = 'nanpos-side nanpos-' + side;
-    return cover;
-});
-
+/* Large buttons for the TikTok feed, pause and volume control. */
 const nav = document.createElement('div');
 nav.className = 'nanpos-nav';
 [['▲', -1], ['▼', 1]].forEach(([label, direction]) => {
@@ -20,11 +14,31 @@ nav.className = 'nanpos-nav';
 
 let displayOn = true;
 let volume = 0.5;
+let muted = false;
+let mutePending = 0;    // ignore older states from the terminal right after a tap
 
 function applyVolume(video) {
-    if (video.muted !== (volume === 0)) video.muted = volume === 0;
+    const silent = muted || volume === 0;
+    if (video.muted !== silent) video.muted = silent;
     if (Math.abs(video.volume - volume) > 0.01) video.volume = volume;
 }
+
+const muteButton = document.createElement('button');
+muteButton.type = 'button';
+nav.appendChild(muteButton);
+
+function setMuted(value) {
+    muted = value;
+    muteButton.textContent = muted ? '🔇' : '🔊';
+    document.querySelectorAll('video').forEach((v) => { if (!v.paused) applyVolume(v); });
+}
+setMuted(false);
+
+muteButton.addEventListener('click', () => {
+    setMuted(!muted);
+    mutePending = Date.now() + 2000;
+    chrome.runtime.sendMessage({ mute: muted }).catch(() => {});
+});
 
 document.addEventListener('playing', (event) => {
     if (event.target.tagName !== 'VIDEO') return;
@@ -35,6 +49,7 @@ chrome.runtime.onMessage.addListener((message) => {
     const wasOn = displayOn;
     displayOn = message.displayOn;
     volume = message.volume;
+    if (message.muted !== muted && Date.now() > mutePending) setMuted(message.muted);
     const videos = [...document.querySelectorAll('video')];
     if (!displayOn) {
         videos.filter((v) => !v.paused).forEach((v) => v.pause());
@@ -54,12 +69,7 @@ document.addEventListener('pointerdown', () => { chrome.runtime.sendMessage({ to
 
 function keepInPlace() {
     /* TikTok replaces parts of the page: put everything back if it was removed */
-    [...sides, nav].forEach((element) => {
-        if (!element.isConnected) document.documentElement.appendChild(element);
-    });
-    /* The cookie banner spans the whole width, keep its buttons reachable */
-    const banner = document.querySelector('tiktok-cookie-banner');
-    document.documentElement.classList.toggle('nanpos-banner', Boolean(banner));
+    if (!nav.isConnected) document.documentElement.appendChild(nav);
     chrome.runtime.sendMessage({ alive: true }).catch(() => {});
 }
 keepInPlace();
