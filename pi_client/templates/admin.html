@@ -21,7 +21,15 @@
 
 {% block content %}
 <div class="container-fluid py-3 px-4 flex-fill d-flex flex-column">
-    <h2 class="mb-3">Admin-Panel – Guthaben verwalten</h2>
+    <div class="d-flex align-items-center mb-3">
+        <h2 class="mb-0 me-auto">Admin-Panel – Guthaben verwalten</h2>
+        <form method="post" action="/admin/brainrot">
+            <button type="submit" name="enabled" value="{{ 'false' if brainrot else 'true' }}"
+                    class="btn {% if brainrot %}btn-danger{% else %}btn-outline-primary{% endif %}">
+                🧠 Brainrot Mode {{ 'ausschalten' if brainrot else 'einschalten' }}
+            </button>
+        </form>
+    </div>
 
     <div class="row g-3 flex-fill align-items-start">
         <!-- User list -->

@@ -37,13 +37,14 @@ import importlib.util
 import logging
 import os
 import random
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
 
 import requests
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory, url_for
 from werkzeug.wrappers import Response
 
 from api_client import APIError, NFCApiClient
@@ -91,6 +92,10 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'TOPUP_BIG_THRESHOLD': 30,
     'TOPUP_SOUND_FILE': 'sounds/kaching.mp3',
     'TOPUP_BIG_SOUND_FILE': 'sounds/money.mp3',
+    # Folder with the content of the brainrot mode: reels/, gameplay/, links.txt
+    'BRAINROT_DIR': 'videos',
+    # Volume of the brainrot videos in percent
+    'BRAINROT_VOLUME': 50,
 }
 
 # Sound name (see /sound/<name>) -> config keys of the file or folder to play,
@@ -101,6 +106,11 @@ SOUND_FILES = {
     'topup_big': ('TOPUP_BIG_SOUND_FILE',),
 }
 SOUND_EXTENSIONS = ('.mp3', '.ogg', '.wav', '.m4a', '.aac', '.flac', '.opus', '.webm')
+
+VIDEO_EXTENSIONS = ('.mp4', '.webm', '.m4v')
+# Links in links.txt -> embeddable player (the feeds themselves cannot be embedded)
+_TIKTOK_LINK = re.compile(r'https?://(?:www\.|m\.)?tiktok\.com/(?:@[\w.-]+/video|player/v1)/(\d+)')
+_INSTAGRAM_LINK = re.compile(r'https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:reels?|p)/([\w-]+)')
 
 # ---------------------------------------------------------------------------
 # Shared application state (protected by _state_lock)
@@ -123,6 +133,7 @@ _state: dict[str, Any] = {
     'message': '',
     'sound': None,        # sound played on the success screen (key of SOUND_FILES)
     'last_activity': time.monotonic(),
+    'brainrot': False,    # show the brainrot mode instead of the idle screen
     '_version': 0,        # incremented on every state change for polling
 }
 
@@ -417,6 +428,7 @@ def _read_config() -> dict[str, Any]:
 
 _config: dict[str, Any] = {}
 _api_client: Optional[NFCApiClient] = None
+_display_manager: Any = None
 
 
 _bg_threads_started = False
@@ -487,6 +499,14 @@ def index() -> Union[str, Response]:
         most_wanted = _state.get('most_wanted', [])
         rich_bitches = _state.get('rich_bitches', [])
 
+    if mode == 'idle' and _state['brainrot']:
+        items = _brainrot_items()
+        gameplay = [url_for('brainrot_video', kind='gameplay', name=n) for n in _brainrot_videos('gameplay')]
+        random.shuffle(items)
+        random.shuffle(gameplay)
+        volume = float(_config.get('BRAINROT_VOLUME', _DEFAULT_CONFIG['BRAINROT_VOLUME']))
+        volume = max(0.0, min(volume, 100.0)) / 100
+        return render_template('brainrot.html', items=items, gameplay=gameplay, volume=volume)
     if mode == 'idle':
         calendars = _config.get('CALENDARS', _DEFAULT_CONFIG['CALENDARS'])
         return render_template(
@@ -522,7 +542,80 @@ def index() -> Union[str, Response]:
 def api_state() -> Response:
     """Polling endpoint: returns current mode and version counter as JSON."""
     with _state_lock:
-        return jsonify({'mode': _state['mode'], 'version': _state['_version']})
+        return jsonify({
+            'mode': _state['mode'],
+            'version': _state['_version'],
+            'brainrot': _state['brainrot'],
+            'display_on': _display_manager is None or _display_manager.is_on,
+        })
+
+
+# ---------------------------------------------------------------------------
+# Brainrot mode
+# ---------------------------------------------------------------------------
+
+
+def _brainrot_dir() -> str:
+    path = _config.get('BRAINROT_DIR') or _DEFAULT_CONFIG['BRAINROT_DIR']
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+
+
+def _brainrot_videos(kind: str) -> list[str]:
+    """Return the names of the video files in the sub folder *kind*."""
+    try:
+        return sorted(f for f in os.listdir(os.path.join(_brainrot_dir(), kind)) if f.lower().endswith(VIDEO_EXTENSIONS))
+    except OSError:
+        return []
+
+
+def _brainrot_items() -> list[dict[str, str]]:
+    """Return the feed: local reels and the TikTok/Instagram links from links.txt."""
+    items = [
+        {'type': 'video', 'src': url_for('brainrot_video', kind='reels', name=n)} for n in _brainrot_videos('reels')
+    ]
+    try:
+        with open(os.path.join(_brainrot_dir(), 'links.txt'), encoding='utf-8-sig', errors='replace') as file:
+            lines = [line.strip() for line in file]
+    except OSError:
+        lines = []
+    for line in lines:
+        if not line or line.startswith('#'):
+            continue
+        if match := _TIKTOK_LINK.match(line):
+            src = f'https://www.tiktok.com/player/v1/{match[1]}?autoplay=1&rel=0&description=1&music_info=1'
+            items.append({'type': 'tiktok', 'src': src})
+        elif match := _INSTAGRAM_LINK.match(line):
+            items.append({'type': 'instagram', 'src': f'https://www.instagram.com/reel/{match[1]}/embed/'})
+        else:
+            logger.warning('Unsupported link in links.txt: %s', line)
+    return items
+
+
+@app.route('/brainrot/<any(reels, gameplay):kind>/<name>')
+def brainrot_video(kind: str, name: str) -> Response:
+    """Serve a local video (supports range requests)."""
+    if not name.lower().endswith(VIDEO_EXTENSIONS):
+        abort(404)
+    return send_from_directory(os.path.join(_brainrot_dir(), kind), name)
+
+
+@app.route('/api/brainrot/touch', methods=['POST'])
+def brainrot_touch() -> Response:
+    """Keep the display awake while somebody uses the brainrot mode."""
+    if _display_manager is not None and _state['brainrot']:
+        _display_manager.wake()
+    return jsonify({'ok': True})
+
+
+@app.route('/admin/brainrot', methods=['POST'])
+def admin_brainrot() -> Response:
+    """Switch the brainrot mode on or off (admins only)."""
+    with _state_lock:
+        allowed = _state['mode'] == 'admin' and _state['is_admin'] and _state['card_uid']
+    if allowed:
+        _set_state(brainrot=request.form.get('enabled') == 'true')
+        _reset_to_idle()
+    return redirect(url_for('index'))
 
 
 @app.route('/purchase', methods=['POST'])
@@ -786,6 +879,7 @@ def admin_back() -> Response:
 
 
 def main() -> None:
+    global _display_manager  # noqa: PLW0603
     cfg = _read_config()
     reader = build_reader(cfg)
     client = NFCApiClient(cfg['SERVER_URL'], cfg['API_KEY'])
@@ -815,6 +909,7 @@ def main() -> None:
     from display import DisplayManager
     display_manager = DisplayManager(cfg.get('PIR_PIN'), int(cfg.get('DISPLAY_TIMEOUT', 120)))
     display_manager.start()
+    _display_manager = display_manager
 
     # Start NFC polling thread
     nfc_thread = threading.Thread(

@@ -59,6 +59,13 @@ SHAME_SOUND_FILE = 'sounds/shame.mp3'
 # Volume of all sounds in percent (0 = silent, 100 = full volume).
 SOUND_VOLUME = 50
 
+# ---- Brainrot mode ------------------------------------------------------
+
+# Content folder (relative to this directory or absolute), see README.
+BRAINROT_DIR = 'videos'
+# Volume of the videos in percent. Embedded TikToks only know on (> 0) and off.
+BRAINROT_VOLUME = 50
+
 # ---- Top-up sounds ------------------------------------------------------
 
 # Played after a top-up in the admin panel: TOPUP_BIG_SOUND_FILE when more than

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block html_class %}scale-large{% endblock %}
+
+{% block header_right %}
+<span class="fs-5">🧠 Brainrot Mode – Karte scannen zum Einkaufen</span>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    .brainrot { display: flex; flex: 1 1 0; min-height: 0; background: #000; }
+    .brainrot-side { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; background: #111; }
+    .brainrot-side video { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+    /* 9:16 feed, header height subtracted */
+    .brainrot-feed { flex: 0 0 auto; width: min(60vw, calc((100vh - 4rem) * 9 / 16)); position: relative; touch-action: none; }
+    .brainrot-feed video, .brainrot-feed iframe { position: absolute; width: 100%; height: 100%; border: 0; object-fit: contain; }
+    .brainrot-nav { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); z-index: 2; display: grid; gap: 1rem; }
+    .brainrot-nav .btn { width: 4rem; height: 4rem; font-size: 1.5rem; opacity: .85; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="brainrot">
+    <div class="brainrot-side"><video class="gameplay" muted playsinline></video></div>
+    <div class="brainrot-feed" id="feed">
+        <div class="text-white text-center p-4" id="feed-empty" hidden>
+            Keine Videos gefunden.<br>Lege Dateien in den Ordner „reels“ oder Links in „links.txt“ ab.
+        </div>
+    </div>
+    <div class="brainrot-side">
+        <video class="gameplay" muted playsinline></video>
+        <!-- Outside the feed: embedded players swallow touches and swipes -->
+        <div class="brainrot-nav">
+            <button type="button" class="btn btn-light rounded-circle" onclick="step(-1)" aria-label="Vorheriges Video">▲</button>
+            <button type="button" class="btn btn-light rounded-circle" onclick="step(1)" aria-label="Nächstes Video">▼</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+    const items = {{ items | tojson }};
+    const gameplay = {{ gameplay | tojson }};
+    const volume = {{ volume }};
+    const feed = document.getElementById('feed');
+    let position = 0;
+    let failures = 0;       // consecutive broken videos, stops endless skipping
+    let displayOn = true;
+    let player = null;      // current <video> or <iframe>
+
+    function tiktok(type, value) {
+        if (player && player.tagName === 'IFRAME') {
+            player.contentWindow.postMessage({ type, value, 'x-tiktok-player': true }, 'https://www.tiktok.com');
+        }
+    }
+
+    function skipBroken() {
+        failures++;
+        if (failures < items.length) step(1);
+        else setTimeout(() => { failures = 0; step(1); }, 30000);   // e.g. offline: retry later
+    }
+
+    function show() {
+        if (player) player.remove();
+        player = null;
+        if (!items.length) {
+            document.getElementById('feed-empty').hidden = false;
+            return;
+        }
+        const item = items[position];
+        if (item.type === 'video') {
+            player = document.createElement('video');
+            player.playsInline = true;
+            player.volume = volume;
+            const video = player;
+            video.addEventListener('playing', () => { failures = 0; });
+            video.addEventListener('ended', () => { if (video === player) step(1); });
+            video.addEventListener('error', () => { if (video === player) skipBroken(); });
+            video.src = item.src;
+            feed.appendChild(video);
+            if (displayOn) video.play().catch(() => {});
+        } else {
+            player = document.createElement('iframe');
+            player.allow = 'autoplay; encrypted-media';
+            /* No popups and no top navigation: the kiosk must not leave this page */
+            player.sandbox = 'allow-scripts allow-same-origin';
+            player.src = item.src;
+            feed.appendChild(player);
+        }
+    }
+
+    function step(direction) {
+        if (!items.length) return;
+        position = (position + direction + items.length) % items.length;
+        show();
+    }
+
+    window.addEventListener('message', (event) => {
+        if (event.origin !== 'https://www.tiktok.com' || !player || event.source !== player.contentWindow) return;
+        const data = event.data || {};
+        if (data.type === 'onPlayerReady') {
+            tiktok(volume > 0 ? 'unMute' : 'mute');
+            if (displayOn) tiktok('play');
+        } else if (data.type === 'onStateChange') {
+            if (data.value === 1) failures = 0;
+            if (data.value === 0) step(1);
+        } else if (data.type === 'onPlayerError') {
+            skipBroken();
+        }
+    });
+
+    /* Swipe like in the apps (local videos only) */
+    let startY = null;
+    feed.addEventListener('pointerdown', (event) => { startY = event.clientY; });
+    window.addEventListener('pointerup', (event) => {
+        if (startY === null) return;
+        const distance = startY - event.clientY;
+        startY = null;
+        if (Math.abs(distance) > 60) step(distance > 0 ? 1 : -1);
+    });
+
+    /* Gameplay left and right, each side starts at a different video */
+    const sides = [...document.querySelectorAll('.gameplay')];
+    sides.forEach((video, side) => {
+        if (!gameplay.length) return;
+        let index = side % gameplay.length;
+        let broken = 0;
+        const play = () => {
+            video.src = gameplay[index];
+            if (displayOn) video.play().catch(() => {});
+        };
+        const next = () => { index = (index + 1) % gameplay.length; play(); };
+        video.addEventListener('playing', () => { broken = 0; });
+        video.addEventListener('ended', next);
+        video.addEventListener('error', () => { if (++broken < gameplay.length) next(); });
+        play();
+    });
+
+    function setDisplay(on) {
+        if (on === displayOn) return;
+        displayOn = on;
+        const videos = player && player.tagName === 'VIDEO' ? [...sides, player] : sides;
+        videos.forEach((video) => { if (on) video.play().catch(() => {}); else video.pause(); });
+        if (player && player.tagName === 'IFRAME') {
+            if (items[position].type === 'tiktok') tiktok(on ? 'play' : 'pause');
+            else show();    // Instagram has no player API: reload to stop it
+        }
+    }
+
+    document.addEventListener('pointerdown', () => { fetch('/api/brainrot/touch', { method: 'POST' }).catch(() => {}); });
+
+    setInterval(async () => {
+        try {
+            const data = await (await fetch('/api/state')).json();
+            /* Ignore the version: refreshed debtor lists must not restart the video */
+            if (data.mode !== 'idle' || !data.brainrot) window.location.href = '/';
+            else setDisplay(data.display_on);
+        } catch (_) { }
+    }, 500);
+
+    show();
+</script>
+{% endblock %}

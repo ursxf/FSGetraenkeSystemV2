@@ -149,3 +149,4 @@ cython_debug/
 
 # Pi client sound files (not distributed)
 pi_client/sounds/
+pi_client/videos/
