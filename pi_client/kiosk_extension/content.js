@@ -1,24 +1,16 @@
-/* Large buttons for the TikTok feed, pause and volume control. */
+/* Large mute button for the TikTok feed, pause and volume control.
+   Scrolling uses TikTok's own buttons. */
 const nav = document.createElement('div');
 nav.className = 'nanpos-nav';
-[['▲', -1], ['▼', 1]].forEach(([label, direction]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.addEventListener('click', () => {
-        const list = document.getElementById('column-list-container');
-        if (list) list.scrollBy({ top: direction * list.clientHeight, behavior: 'smooth' });
-    });
-    nav.appendChild(button);
-});
 
 let displayOn = true;
 let volume = 0.5;
-let muted = true;       // silent until the stored setting is known
+let muted = null;       // unknown until read from the storage
 
+/* Muting is done for the whole tab by background.js. Here only the opposite:
+   TikTok mutes new videos by itself, which must not happen while the sound is on. */
 function applyVolume(video) {
-    const silent = muted || volume === 0;
-    if (video.muted !== silent) video.muted = silent;
+    if (muted === false && video.muted && volume > 0) video.muted = false;
     if (Math.abs(video.volume - volume) > 0.01) video.volume = volume;
 }
 
@@ -31,13 +23,14 @@ function setMuted(value) {
     muteButton.textContent = muted ? '🔇' : '🔊';
     document.querySelectorAll('video').forEach((v) => { if (!v.paused) applyVolume(v); });
 }
-setMuted(true);
+muteButton.textContent = '🔊';
 /* Kept in the browser, so it survives reloads and restarts of the terminal */
 chrome.storage.local.get({ muted: false }).then((stored) => setMuted(stored.muted)).catch(() => setMuted(false));
+chrome.storage.onChanged.addListener((changes) => { if (changes.muted) setMuted(changes.muted.newValue); });
 
 muteButton.addEventListener('click', () => {
     setMuted(!muted);
-    chrome.storage.local.set({ muted }).catch(() => {});
+    chrome.storage.local.set({ muted }).catch(() => {});   // background.js mutes the tab
     chrome.runtime.sendMessage({ mute: muted }).catch(() => {});
 });
 
@@ -46,20 +39,19 @@ muteButton.addEventListener('click', () => {
     if (displayOn) applyVolume(event.target); else event.target.pause();
 }, true));
 
-/* TikTok switches the sound back on by itself, e.g. for the next video */
+/* TikTok mutes videos again after they started; give up on a video after a few tries
+   instead of fighting endlessly over it */
+const fights = new WeakMap();
 document.addEventListener('volumechange', (event) => {
-    if (muted && event.target.tagName === 'VIDEO' && !event.target.muted) event.target.muted = true;
+    const video = event.target;
+    if (video.tagName !== 'VIDEO' || video.paused || !displayOn) return;
+    const count = (fights.get(video) || 0) + 1;
+    fights.set(video, count);
+    if (count < 20) applyVolume(video);
 }, true);
-
-/* Videos that were started before they were added to the page send no events to the document */
-new MutationObserver((records) => {
-    if (!muted) return;
-    records.forEach((record) => record.addedNodes.forEach((node) => {
-        if (node.nodeType !== Node.ELEMENT_NODE) return;
-        if (node.tagName === 'VIDEO') node.muted = true;
-        else node.querySelectorAll('video').forEach((v) => { v.muted = true; });
-    }));
-}).observe(document, { childList: true, subtree: true });
+setInterval(() => {
+    if (displayOn) document.querySelectorAll('video').forEach((v) => { if (!v.paused) applyVolume(v); });
+}, 250);
 
 chrome.runtime.onMessage.addListener((message) => {
     const wasOn = displayOn;

@@ -8,6 +8,18 @@ const RETRY_AFTER = 300000;     // ... and try TikTok again later
 let lastSign = 0;       // last message from the feed page
 let blockedUntil = 0;
 let failures = 0;       // consecutive failed state requests
+let feedMuted = false;  // mute button of the feed, applied to the whole tab
+
+/* Muting the tab instead of the videos: TikTok cannot switch it back on */
+const mutedLoaded = chrome.storage.local.get({ muted: false }).then((stored) => { feedMuted = stored.muted; });
+
+function isTikTok(url) {
+    return url.startsWith('https://www.tiktok.com/');
+}
+
+async function setTabMuted(tab, muted) {
+    if (!tab.mutedInfo || tab.mutedInfo.muted !== muted) await chrome.tabs.update(tab.id, { muted });
+}
 
 function isFeed(url) {
     return url === 'https://www.tiktok.com/' || /^https:\/\/www\.tiktok\.com\/(foryou|[a-z-]+\/foryou|@[^/]+\/(video|photo)\/)/.test(url);
@@ -25,6 +37,7 @@ async function getState() {
 }
 
 async function tick() {
+    await mutedLoaded;
     const state = await getState();
     if (!state && failures < 5) return;     // e.g. short restart of the terminal
     const tabs = await chrome.tabs.query({});
@@ -35,20 +48,21 @@ async function tick() {
 
     const url = tab.pendingUrl || tab.url || '';
     const onTerminal = url.startsWith(TERMINAL);
+    await setTabMuted(tab, isTikTok(url) && feedMuted);    // never mute the terminal's sounds
     const wanted = state && state.mode === 'idle' && state.brainrot && state.brainrot_tiktok;
 
     if (!wanted) {
-        if (!onTerminal) await chrome.tabs.update(tab.id, { url: TERMINAL + '/' });
+        if (!onTerminal) await chrome.tabs.update(tab.id, { url: TERMINAL + '/', muted: false });
         return;
     }
     const now = Date.now();
     if (now < blockedUntil) {
-        if (!onTerminal) await chrome.tabs.update(tab.id, { url: TERMINAL + '/' });
+        if (!onTerminal) await chrome.tabs.update(tab.id, { url: TERMINAL + '/', muted: false });
         return;
     }
     if (!isFeed(url)) {
         lastSign = now;
-        await chrome.tabs.update(tab.id, { url: FEED });
+        await chrome.tabs.update(tab.id, { url: FEED, muted: feedMuted });
     } else if (now - lastSign > LOAD_TIMEOUT) {
         blockedUntil = now + RETRY_AFTER;
     } else {
@@ -63,6 +77,17 @@ async function safeTick() {
     try { await tick(); } catch (_) { /* tab was just closed or is navigating */ }
     running = false;
 }
+
+chrome.storage.onChanged.addListener((changes) => {
+    if (!changes.muted) return;
+    feedMuted = changes.muted.newValue;
+    safeTick();
+});
+
+/* Wakes the worker up as well: the terminal must never stay muted */
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+    if (change.url && change.url.startsWith(TERMINAL)) setTabMuted(tab, false).catch(() => {});
+});
 
 chrome.runtime.onMessage.addListener((message) => {
     lastSign = Date.now();

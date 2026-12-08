@@ -1,5 +1,6 @@
 .nanpos-nav {
-    position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+    /* right below TikTok's own scroll buttons, which sit centered at the right edge */
+    position: fixed; right: 14px; top: calc(50% + 90px);
     z-index: 2147483001; display: grid; gap: 20px;
 }
 .nanpos-nav button {
