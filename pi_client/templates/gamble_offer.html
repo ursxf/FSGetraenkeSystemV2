@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NANPOS Casino</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='casino.css') }}">
+    <style>
+        .offer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 10px; }
+        .title { font-size: 150px; }
+        .slot-icon { position: absolute; top: 40px; font-size: 130px; animation: bob 1.6s ease-in-out infinite; }
+        .slot-icon.left { left: 120px; } .slot-icon.right { right: 120px; animation-delay: -.8s; }
+        @keyframes bob { 50% { transform: translateY(-18px) rotate(8deg); } }
+        .bought { margin-top: 34px; font-size: 40px; text-align: center; color: rgba(255, 255, 255, .9); }
+        .bought b { color: var(--gold-2); }
+        .question { margin-top: 18px; font-size: 76px; }
+        .row { display: flex; gap: 60px; align-items: center; margin-top: 36px; }
+        .paytable { width: 760px; }
+        .payrow { grid-template-columns: 70px 1fr 150px 120px; }
+        .bar { height: 14px; border-radius: 7px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+        .bar i { display: block; height: 100%; background: currentColor; border-radius: 7px; }
+        .pay { text-align: right; color: rgba(255, 255, 255, .85); }
+        .choices { display: flex; flex-direction: column; align-items: center; gap: 40px; width: 640px; }
+        .choices .btn-casino { font-size: 72px; padding: 36px 80px; }
+        .countdown { width: 560px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+        .countdown i { display: block; height: 100%; background: linear-gradient(90deg, #ff2d75, #f5c518); animation: shrink var(--t) linear forwards; transform-origin: left; }
+        @keyframes shrink { to { transform: scaleX(0); } }
+        .fine { font-size: 24px; color: rgba(255, 255, 255, .55); margin-top: 26px; }
+    </style>
+</head>
+<body>
+<div class="stage">
+    <div class="cabinet" id="cabinet">
+        <div class="offer">
+            <div class="slot-icon left">🎰</div>
+            <div class="slot-icon right">🎲</div>
+            <div class="marquee"><div class="title gold-text">Zock-Zeit</div></div>
+            <div class="bought">{{ user_name }}, du hast gerade <b>{{ gamble.product }}</b> für <b>{{ gamble.price|fmt_currency }}</b> gekauft.</div>
+            <div class="question neon flicker">Willst du um dein Getränk zocken?</div>
+            <div class="row">
+                <div class="paytable">
+                    <h3 class="gold-text">Gewinnplan</h3>
+                    {% for o in outcomes %}
+                    {% set cat = 'jackpot' if o.factor == 0 else ('win' if o.factor < 100 else ('even' if o.factor == 100 else 'lose')) %}
+                    <div class="payrow cat-{{ cat }}">
+                        <span class="sym" data-index="{{ loop.index0 }}"></span>
+                        <span>{{ o.label }}<div class="bar"><i style="width: {{ o.chance }}%"></i></div></span>
+                        <span class="pay">{{ (gamble.price * o.factor / 100)|round|int|fmt_currency }}</span>
+                        <span class="chance">{{ '%.0f'|format(o.chance) }} %</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="choices">
+                    <button class="btn-casino pulse" id="yes">Ja, zocken! 🎲</button>
+                    <button class="btn-ghost" id="no">Nein, normal zahlen</button>
+                    <div class="countdown" style="--t: {{ timeout }}s"><i></i></div>
+                </div>
+            </div>
+            <div class="fine">Das Spiel wird zufällig ausgewählt. Das Ergebnis wird sofort gebucht.</div>
+        </div>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='casino.js') }}"></script>
+<script>
+    const outcomes = Casino.withSymbols({{ outcomes|tojson }});
+    document.querySelectorAll('.sym').forEach((el) => { el.textContent = outcomes[el.dataset.index].symbol; });
+    Casino.bulbs(document.getElementById('cabinet'));
+    Casino.setVolume({{ volume|default(0.5) }});
+
+    let answered = false;
+    function answer(url) {
+        if (answered) return;
+        answered = true;
+        document.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        Casino.post(url);
+    }
+    document.getElementById('yes').addEventListener('click', () => { Casino.sfx.coin(); answer('/gamble/play'); });
+    document.getElementById('no').addEventListener('click', () => answer('/gamble/decline'));
+    setTimeout(() => answer('/gamble/decline'), {{ timeout }} * 1000);
+</script>
+</body>
+</html>

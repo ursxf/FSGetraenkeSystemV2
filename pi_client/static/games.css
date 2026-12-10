@@ -1,0 +1,102 @@
+/* The four games.  Coordinates are on the 1920x1200 stage, inside the cabinet
+   (1872x1152 with 46px padding). */
+.game-title { position: absolute; left: 50%; top: 30px; transform: translateX(-50%); z-index: 3; }
+.game-title .gold-text { font-size: 92px; }
+#game { position: absolute; inset: 0; }
+.side { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+
+/* ---- wheel ----------------------------------------------------------------- */
+.wheel-wrap { position: absolute; left: 150px; top: 200px; width: 880px; height: 880px; }
+.wheel-wrap svg.board { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wheel-shadow { position: absolute; inset: 20px; border-radius: 50%; box-shadow: 0 30px 60px rgba(0, 0, 0, .8), 0 0 80px rgba(255, 190, 40, .35); }
+.wheel-spin { will-change: transform; }
+.slice-label { font: 800 27px 'Segoe UI', 'DejaVu Sans', sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 5px; }
+.slice-sym { font-size: 46px; }
+.slice.winner { animation: slicewin .35s ease-in-out infinite alternate; }
+@keyframes slicewin { to { filter: brightness(1.8) drop-shadow(0 0 20px #fff); } }
+.rim-bulb { animation: rimchase 1s steps(1) infinite; }
+.rim-bulb.odd { animation-delay: -.5s; }
+.fast .rim-bulb { animation-duration: .25s; }
+@keyframes rimchase { 50% { fill: #6b4a10; filter: none; } }
+.pointer { position: absolute; left: 50%; top: -38px; width: 90px; height: 120px; margin-left: -45px; z-index: 2; transform-origin: 50% 25%; transition: transform .08s; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .6)); }
+.pointer.flick { transform: rotate(-24deg); transition: none; }
+.hub { position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(circle at 35% 30%, #fff6c2, #f5c518 40%, #8a5a00 100%);
+    box-shadow: 0 0 0 8px #5a0010, 0 0 0 14px var(--gold-2), 0 10px 30px rgba(0, 0, 0, .7);
+    display: flex; align-items: center; justify-content: center; font-size: 74px; }
+.game-wheel .side { left: 1120px; top: 230px; width: 680px; }
+.game-wheel .paytable { width: 640px; }
+
+/* ---- slot machine ---------------------------------------------------------- */
+.machine { position: absolute; left: 560px; top: 190px; width: 980px; height: 900px; border-radius: 60px 60px 30px 30px;
+    background: linear-gradient(90deg, #6e0014, #d01834 20%, #ff4058 50%, #d01834 80%, #6e0014);
+    box-shadow: inset 0 0 0 10px var(--gold-3), inset 0 0 0 16px #3a0008, inset 0 0 0 20px var(--gold-2), 0 30px 60px rgba(0, 0, 0, .7); }
+.machine .topper { position: absolute; left: 80px; right: 80px; top: 34px; height: 110px; border-radius: 26px;
+    background: #12000a; box-shadow: inset 0 0 0 4px var(--gold-2); display: flex; align-items: center; justify-content: center; font-size: 50px; white-space: nowrap; }
+.reels { position: absolute; left: 70px; top: 176px; width: 840px; height: 540px; display: flex; gap: 18px; padding: 18px;
+    border-radius: 26px; background: #0b0005; box-shadow: inset 0 0 0 6px var(--gold-2), inset 0 0 50px #000, 0 0 30px rgba(255, 200, 60, .4); }
+.reel { position: relative; flex: 1; overflow: hidden; border-radius: 14px;
+    background: linear-gradient(180deg, #9a9a9a 0%, #fff 18%, #fff 82%, #9a9a9a 100%); }
+.reel::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .65) 0%, transparent 28%, transparent 72%, rgba(0, 0, 0, .65) 100%); }
+.strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.cell { height: 168px; display: flex; align-items: center; justify-content: center; font-size: 118px; }
+.cell.win { animation: cellwin .4s ease-in-out infinite alternate; }
+@keyframes cellwin { to { transform: scale(1.18); filter: drop-shadow(0 0 22px gold); } }
+.payline { position: absolute; left: 50px; right: 50px; top: 437px; height: 6px; margin-top: -3px; border-radius: 3px; z-index: 2;
+    background: #ff2040; box-shadow: 0 0 14px #ff2040; opacity: .85; }
+.payline.flash { animation: payline .18s steps(1) infinite; }
+@keyframes payline { 50% { background: #fff; box-shadow: 0 0 30px #fff; } }
+.machine .tray { position: absolute; left: 160px; right: 160px; bottom: 36px; height: 130px; display: flex; align-items: center; justify-content: center; }
+.lever { position: absolute; left: 1560px; top: 300px; width: 120px; height: 700px; cursor: pointer; }
+.lever .socket { position: absolute; left: 10px; top: 420px; width: 100px; height: 160px; border-radius: 30px;
+    background: linear-gradient(90deg, #5a5a5a, #e8e8e8 40%, #7a7a7a); box-shadow: 0 10px 20px rgba(0, 0, 0, .6); }
+.lever .rod { position: absolute; left: 48px; top: 120px; width: 24px; height: 380px; border-radius: 12px; transform-origin: 50% 100%;
+    background: linear-gradient(90deg, #777, #fff 45%, #888); }
+.lever .knob { position: absolute; left: 0; top: 50px; width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffb0b8, #ff1a3a 40%, #6a0010 100%); box-shadow: 0 12px 24px rgba(0, 0, 0, .6); }
+.game-slots .side { left: 60px; top: 260px; width: 470px; }
+.game-slots .paytable { width: 460px; }
+.game-slots .payrow { grid-template-columns: 170px 1fr; font-size: 28px; }
+
+/* ---- scratch card ---------------------------------------------------------- */
+.ticket { position: absolute; left: 150px; top: 180px; width: 900px; height: 920px; border-radius: 36px; padding: 40px;
+    background: linear-gradient(135deg, #fff3b0, #f5c518 25%, #c79100 50%, #ffe27a 75%, #b8860b);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, .7), inset 0 0 0 6px rgba(255, 255, 255, .5), inset 0 0 0 14px rgba(110, 74, 5, .5);
+    color: #5a0010; text-align: center; transform: rotate(-2deg); }
+.ticket::before { content: ''; position: absolute; inset: 0; border-radius: 36px; pointer-events: none;
+    background: repeating-linear-gradient(115deg, transparent 0 40px, rgba(255, 255, 255, .18) 40px 46px); }
+.ticket h2 { margin: 0; font: 900 76px/1 Impact, 'Arial Black', 'DejaVu Sans Condensed', sans-serif; letter-spacing: .05em; }
+.ticket p { margin: 8px 0 26px; font-size: 30px; font-weight: 700; }
+.scratch-area { position: relative; width: 662px; height: 662px; margin: 0 auto; }
+.grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 210px); gap: 16px; }
+.grid div { border-radius: 22px; background: #fff8dc; display: flex; align-items: center; justify-content: center; font-size: 120px;
+    box-shadow: inset 0 0 0 4px rgba(110, 74, 5, .4); transition: opacity .4s; }
+.grid.done div:not(.win) { opacity: .35; }
+.grid div.win { animation: cellwin .4s ease-in-out infinite alternate; background: #fff2a8; }
+.scratch-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 22px; transition: opacity .8s; cursor: crosshair; }
+.game-scratch .side { left: 1160px; top: 240px; width: 620px; }
+.game-scratch .paytable { width: 600px; }
+.game-scratch .payrow { grid-template-columns: 190px 1fr; }
+
+/* ---- cups ------------------------------------------------------------------ */
+.table { position: absolute; left: 110px; right: 110px; top: 230px; height: 760px; border-radius: 380px / 200px;
+    background: radial-gradient(ellipse at 50% 40%, #16a35a, var(--felt) 55%, #043b1f 100%);
+    box-shadow: 0 0 0 22px #5a2d0c, 0 0 0 28px var(--gold-3), 0 40px 80px rgba(0, 0, 0, .8), inset 0 0 120px rgba(0, 0, 0, .6); }
+.table::before { content: 'NANPOS CASINO'; position: absolute; left: 0; right: 0; bottom: 70px; text-align: center;
+    font: 900 58px Impact, 'Arial Black', sans-serif; letter-spacing: .3em; color: rgba(255, 255, 255, .12); }
+.cupbox { position: absolute; top: 160px; width: 300px; height: 420px; }
+.cupbox .token { position: absolute; left: 50px; bottom: 20px; width: 200px; height: 200px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 82px; line-height: 1;
+    background: radial-gradient(circle, #fff 0 52%, transparent 53%), repeating-conic-gradient(var(--chip, #c8102e) 0 30deg, #fff 30deg 45deg);
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, .25), 0 10px 20px rgba(0, 0, 0, .5); visibility: hidden; }
+.cupbox .token span { font: 800 22px 'Segoe UI', 'DejaVu Sans', sans-serif; color: #222; margin-top: 4px; max-width: 120px; text-align: center; }
+.cupbox .token.show { visibility: visible; }
+.cupbox .token.picked { animation: cellwin .4s ease-in-out infinite alternate; }
+.cupbox .cup { position: absolute; left: 0; bottom: 0; width: 300px; height: 360px; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+.cupbox .shadow { position: absolute; left: 40px; bottom: -14px; width: 220px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, .45); filter: blur(6px); }
+.cupbox.lift .cup { transform: translateY(-280px) rotate(-9deg); }
+.cupbox.choosable .cup { animation: wiggle 1.4s ease-in-out infinite; cursor: pointer; }
+.cupbox.choosable:nth-child(2) .cup { animation-delay: -.45s; } .cupbox.choosable:nth-child(3) .cup { animation-delay: -.9s; }
+@keyframes wiggle { 0%, 100% { transform: none; } 15% { transform: translateY(-16px) rotate(-3deg); } 30% { transform: translateY(0) rotate(2deg); } 40% { transform: none; } }
+.cups-hint { position: absolute; left: 0; right: 0; top: 1000px; font-size: 52px; text-align: center; }

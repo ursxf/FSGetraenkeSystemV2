@@ -44,8 +44,39 @@ class Revenue(db.Model):  # type: ignore # until https://github.com/python/mypy/
     admin_id = db.Column('admin_id', db.Integer, db.ForeignKey('users.id'))
     amount = db.Column('amount', db.Integer, nullable=False)
     date = db.Column('date', db.TIMESTAMP(timezone=True), server_default=db.func.now())
+    # set for the extra booking of a gamble on the terminal, see Gamble
+    gamble = db.relationship('Gamble', foreign_keys='Gamble.revenue', uselist=False, lazy='selectin', viewonly=True)
 
     @property
     def age(self) -> timedelta:
         date_naive = self.date.replace(tzinfo=None)
         return datetime.now() - date_naive
+
+
+GAME_NAMES = {'wheel': 'Glücksrad', 'slots': 'Einarmiger Bandit', 'scratch': 'Rubbellos', 'cups': 'Hütchenspiel'}
+
+
+class Gamble(db.Model):  # type: ignore # until https://github.com/python/mypy/issues/8603 is fixed
+    """A purchase that was gambled on the terminal: the user pays *factor* percent of its price in the end."""
+
+    __tablename__ = 'gambles'
+    id = db.Column('id', db.Integer, primary_key=True)
+    # the purchase that was gambled, at most once
+    purchase = db.Column('purchase', db.Integer, db.ForeignKey('revenues.id', ondelete='CASCADE'), nullable=False, unique=True)
+    # the booking of the difference, None when the price stays the same
+    revenue = db.Column('revenue', db.Integer, db.ForeignKey('revenues.id', ondelete='CASCADE'), unique=True)
+    game = db.Column('game', db.VARCHAR(20), nullable=False)
+    factor = db.Column('factor', db.Integer, nullable=False)  # percent of the price, e.g. 0 = free, 200 = double
+    created = db.Column('created', db.TIMESTAMP(timezone=True), server_default=db.func.now())
+
+    @property
+    def label(self) -> str:
+        if self.factor == 0:
+            outcome = 'Gratis'
+        elif self.factor == 50:  # noqa: PLR2004
+            outcome = 'Halber Preis'
+        elif self.factor == 200:  # noqa: PLR2004
+            outcome = 'Doppelter Preis'
+        else:
+            outcome = f'{self.factor / 100:g}-facher Preis'.replace('.', ',')
+        return f'🎰 {GAME_NAMES.get(self.game, "Glücksspiel")}: {outcome}'

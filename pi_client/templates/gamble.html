@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NANPOS Casino</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='casino.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='games.css') }}">
+</head>
+<body>
+<div class="stage">
+    <div class="cabinet" id="cabinet">
+        <div class="marquee game-title"><div class="gold-text" id="title"></div></div>
+        <div id="game" class="game-{{ gamble.game }}"></div>
+    </div>
+    <div class="result" id="result">
+        <div class="headline gold-text"></div>
+        <div class="outcome"></div>
+        <div class="detail"></div>
+        <div class="actions"><button class="btn-casino">Weiter</button></div>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='casino.js') }}"></script>
+<script src="{{ url_for('static', filename='games.js') }}"></script>
+<script>
+    const gamble = {{ gamble|tojson }};
+    gamble.outcomes = Casino.withSymbols(gamble.outcomes);
+    Casino.setVolume({{ volume }});
+    Casino.bulbs(document.getElementById('cabinet'));
+    Games.start(gamble);
+    /* the outcome is already booked: never stay here forever */
+    setTimeout(Casino.goIdle, 55000);
+</script>
+</body>
+</html>

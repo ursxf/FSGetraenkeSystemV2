@@ -4,7 +4,7 @@ from typing import Optional
 from flask import current_app, session
 from flask_login import current_user
 
-from .db.models import Revenue
+from .db.models import Gamble, Revenue
 
 
 def format_currency(value: int, factor: int = 100) -> str:
@@ -28,6 +28,10 @@ def get_user_id() -> int:
 
 def revenue_is_cancelable(revenue: Optional[Revenue]) -> bool:
     if revenue is None:
+        return False
+
+    # a gamble is final: neither its booking nor the gambled purchase can be undone
+    if Gamble.query.filter((Gamble.purchase == revenue.id) | (Gamble.revenue == revenue.id)).first() is not None:
         return False
 
     return revenue.age.total_seconds() < current_app.config.get('QUICK_CANCEL_SEC', 0)

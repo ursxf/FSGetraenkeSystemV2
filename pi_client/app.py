@@ -12,6 +12,8 @@ State machine
 ::
 
     idle ──(card detected)──► identify ──(any user)──► user ──(buy)──► success ──► idle
+                                                       │  └──(buy, GAMBLE_CHANCE)──► gamble_offer ──(no)──► success
+                                                       │                                └──(yes)──► gamble ──► idle
                                          │             │                              ▲
                                          │             └──(admin clicks admin menu)──► admin ──(back)──► user
                                          │                                            └──(done/timeout)──► success ──► idle
@@ -26,6 +28,8 @@ Screens
 * **admin**   – list of users with balance-recharge controls; reached via the
                 "Admin-Menu" button on the user screen.
 * **success** – purchase confirmation; auto-redirects to idle after 3 s.
+* **gamble_offer** – "Willst du zocken?" after some purchases.
+* **gamble**  – one of four casino games showing the already booked outcome.
 * **error**   – error message; auto-redirects to idle after 4 s.
 
 Each Raspberry Pi runs its own instance and is completely independent.
@@ -41,6 +45,8 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Optional, Union
 
 import requests
@@ -98,7 +104,30 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'BRAINROT_VOLUME': 50,
     # Show the real TikTok feed (needs the browser extension in kiosk_extension/)
     'BRAINROT_TIKTOK': True,
+    # Chance in percent that buying a single drink is followed by the offer to
+    # gamble (0 = never).
+    'GAMBLE_CHANCE': 0,
+    # Games picked at random: wheel, slots, scratch, cups
+    'GAMBLE_GAMES': ['wheel', 'slots', 'scratch', 'cups'],
+    # Possible outcomes: factor = share of the price paid in the end (0 = free,
+    # 2 = double), weight = relative chance.  The average factor must be at
+    # least 1, so the drinks fund never loses money – otherwise gambling is off.
+    'GAMBLE_OUTCOMES': [
+        {'label': 'Gratis', 'factor': 0, 'weight': 30},
+        {'label': 'Halber Preis', 'factor': 0.5, 'weight': 10},
+        {'label': 'Glück gehabt', 'factor': 1, 'weight': 15},
+        {'label': 'Doppelter Preis', 'factor': 2, 'weight': 45},
+    ],
+    # No offer when the balance after the purchase is at or below this value
+    # (euros).  None offers it to everyone.
+    'GAMBLE_MIN_BALANCE': -30,
+    # Seconds until an unanswered offer counts as "no"
+    'GAMBLE_OFFER_TIMEOUT': 15,
 }
+
+GAMBLE_GAMES = ('wheel', 'slots', 'scratch', 'cups')
+GAMBLE_MAX_FACTOR = 500  # percent, the server refuses more
+_rng = random.SystemRandom()
 
 # Sound name (see /sound/<name>) -> config keys of the file or folder to play,
 # the first one that yields a file wins.  For a folder a random file is used.
@@ -137,6 +166,7 @@ _state: dict[str, Any] = {
     'last_activity': time.monotonic(),
     'brainrot': False,    # show the brainrot mode instead of the idle screen
     'brainrot_muted': False,
+    'gamble': None,       # offer and outcome of a gamble on the last purchase
     '_version': 0,        # incremented on every state change for polling
 }
 
@@ -163,6 +193,7 @@ def _reset_to_idle() -> None:
             'users': [],
             'message': '',
             'sound': None,
+            'gamble': None,
             'last_activity': time.monotonic(),
         })
         # Keep upcoming_events and most_wanted unmodified on reset!
@@ -526,13 +557,24 @@ def index() -> Union[str, Response]:
             ctx = dict(_state)
         topup_amounts = _config.get('TOPUP_AMOUNTS', _DEFAULT_CONFIG['TOPUP_AMOUNTS'])
         return render_template('admin.html', topup_amounts=topup_amounts, **ctx)
+    if mode in ('gamble_offer', 'gamble'):
+        with _state_lock:
+            gamble = dict(_state['gamble'] or {})
+            user_name = _state['user_name']
+        if not gamble:
+            _reset_to_idle()
+            return redirect(url_for('index'))
+        if mode == 'gamble_offer':
+            timeout = int(_config.get('GAMBLE_OFFER_TIMEOUT', _DEFAULT_CONFIG['GAMBLE_OFFER_TIMEOUT']))
+            return render_template('gamble_offer.html', gamble=gamble, user_name=user_name,
+                                   outcomes=_gamble_view(_gamble_outcomes() or []), timeout=timeout,
+                                   volume=_sound_volume())
+        return render_template('gamble.html', gamble=gamble, user_name=user_name, volume=_sound_volume())
     if mode in ('success', 'error'):
         with _state_lock:
             msg = _state['message']
             sound = _state['sound'] if mode == 'success' else None
-        volume = float(_config.get('SOUND_VOLUME', _DEFAULT_CONFIG['SOUND_VOLUME']))
-        volume = max(0.0, min(volume, 100.0)) / 100
-        return render_template('result.html', mode=mode, message=msg, sound=sound, volume=volume)
+        return render_template('result.html', mode=mode, message=msg, sound=sound, volume=_sound_volume())
 
     return redirect(url_for('index'))
 
@@ -665,7 +707,133 @@ def purchase() -> Response:
         f'{_fmt_currency(result["amount"])} gekauft.\n'
         f'Neues Guthaben: {_fmt_currency(result["new_balance"])}'
     )
-    _set_state(mode='success', message=msg, sound='shame' if _is_shameful(result['new_balance']) else None)
+    sound = 'shame' if _is_shameful(result['new_balance']) else None
+    if _offer_gamble(result):
+        gamble = {
+            'revenue_id': result['revenue_id'],
+            'product': result['product_name'],
+            'price': result['amount'],
+            'balance': result['new_balance'],
+        }
+        _set_state(mode='gamble_offer', message=msg, sound=sound, gamble=gamble)
+    else:
+        _set_state(mode='success', message=msg, sound=sound)
+    _refresh_debtors_async()
+    return redirect(url_for('index'))
+
+
+# ---------------------------------------------------------------------------
+# Gambling after a purchase
+# ---------------------------------------------------------------------------
+
+
+def _gamble_outcomes() -> Optional[list[dict[str, Any]]]:
+    """Return the configured outcomes with the factor in percent.
+
+    Returns None – gambling is off – when the config is invalid or the average
+    factor is below 1, i.e. when the drinks fund could lose money.  Exact
+    fractions avoid rounding errors in that check.
+    """
+    raw = _config.get('GAMBLE_OUTCOMES', _DEFAULT_CONFIG['GAMBLE_OUTCOMES'])
+    outcomes = []
+    try:
+        for item in raw:
+            factor = Decimal(str(item['factor'])) * 100
+            weight = Fraction(str(item['weight']))
+            if factor != factor.to_integral_value() or not 0 <= factor <= GAMBLE_MAX_FACTOR or weight <= 0:
+                raise ValueError(item)
+            outcomes.append({'label': str(item.get('label') or ''), 'factor': int(factor), 'weight': weight,
+                             'symbol': str(item.get('symbol') or '')})
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        logger.exception('GAMBLE_OUTCOMES is invalid – gambling is off')
+        return None
+    if not outcomes:
+        return None
+    total = sum(o['weight'] for o in outcomes)
+    expected = sum(o['factor'] * o['weight'] for o in outcomes) / total
+    if expected < 100:  # noqa: PLR2004
+        logger.error('GAMBLE_OUTCOMES: the average factor is %.3f, below 1 – gambling is off', expected / 100)
+        return None
+    return outcomes
+
+
+def _gamble_view(outcomes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Outcomes for the templates: plain numbers and the chance in percent."""
+    total = sum(o['weight'] for o in outcomes)
+    return [
+        {'label': o['label'], 'factor': o['factor'], 'chance': float(o['weight'] / total * 100), 'symbol': o['symbol']}
+        for o in outcomes
+    ]
+
+
+def _gamble_games() -> list[str]:
+    games = _config.get('GAMBLE_GAMES', _DEFAULT_CONFIG['GAMBLE_GAMES']) or []
+    return [g for g in games if g in GAMBLE_GAMES]
+
+
+def _offer_gamble(result: dict[str, Any]) -> bool:
+    """Decide whether the purchase in *result* is followed by the gamble offer."""
+    chance = float(_config.get('GAMBLE_CHANCE', _DEFAULT_CONFIG['GAMBLE_CHANCE']) or 0)
+    if chance <= 0 or 'revenue_id' not in result or result['amount'] <= 0:
+        return False  # off, or a server without gambling
+    min_balance = _config.get('GAMBLE_MIN_BALANCE', _DEFAULT_CONFIG['GAMBLE_MIN_BALANCE'])
+    if min_balance is not None and result['new_balance'] <= round(float(min_balance) * 100):
+        return False
+    if _gamble_outcomes() is None or not _gamble_games():
+        return False
+    return _rng.random() * 100 < chance
+
+
+@app.route('/gamble/decline', methods=['POST'])
+def gamble_decline() -> Response:
+    """No gamble: show the normal purchase confirmation."""
+    with _state_lock:
+        offered = _state['mode'] == 'gamble_offer' and not (_state['gamble'] or {}).get('playing')
+    if offered:
+        _set_state(mode='success')  # message and sound of the purchase are still set
+    return redirect(url_for('index'))
+
+
+@app.route('/gamble/play', methods=['POST'])
+def gamble_play() -> Response:
+    """Decide the outcome and book it, the game only shows it afterwards.
+
+    Booking first means the outcome cannot be escaped by waiting, reloading or
+    walking away during the animation.
+    """
+    with _state_lock:
+        gamble = _state['gamble']
+        if _state['mode'] != 'gamble_offer' or not gamble or gamble.get('playing'):
+            return redirect(url_for('index'))
+        gamble['playing'] = True  # only once, even when tapped twice
+        gamble = dict(gamble)
+        uid = _state['card_uid']
+        message = _state['message']
+
+    outcomes = _gamble_outcomes()
+    games = _gamble_games()
+    if not outcomes or not games or not uid or _api_client is None:
+        _set_state(mode='success')
+        return redirect(url_for('index'))
+
+    game = _rng.choice(games)
+    index = _rng.choices(range(len(outcomes)), weights=[float(o['weight']) for o in outcomes])[0]
+    try:
+        booked = _api_client.gamble(uid, gamble['revenue_id'], outcomes[index]['factor'], game)
+    except APIError as exc:
+        logger.warning('gamble failed: %s', exc)
+        _set_state(mode='success', message=f'{message}\n\nZocken ging leider nicht ({exc}), es bleibt beim normalen Preis.')
+        return redirect(url_for('index'))
+
+    gamble.update(
+        game=game,
+        outcomes=_gamble_view(outcomes),
+        outcome=index,
+        paid=gamble['price'] - booked['amount'],
+        new_balance=booked['new_balance'],
+    )
+    logger.info('gamble: %s on %s, factor %d%%', game, gamble['product'], outcomes[index]['factor'])
+    _set_state(mode='gamble', gamble=gamble)
     _refresh_debtors_async()
     return redirect(url_for('index'))
 
@@ -748,7 +916,7 @@ def _format_booked(booked: dict[str, list[int]]) -> str:
 def api_touch() -> Response:
     """Keep the session alive while the user is selecting (resets the idle timeout)."""
     with _state_lock:
-        if _state['mode'] in ('user', 'admin'):
+        if _state['mode'] in ('user', 'admin', 'gamble_offer', 'gamble'):
             _state['last_activity'] = time.monotonic()
     return jsonify({'ok': True})
 
@@ -759,6 +927,12 @@ def _is_shameful(new_balance: int) -> bool:
     if threshold is None:
         return False
     return new_balance <= round(float(threshold) * 100)
+
+
+def _sound_volume() -> float:
+    """SOUND_VOLUME as a factor between 0 and 1."""
+    volume = float(_config.get('SOUND_VOLUME', _DEFAULT_CONFIG['SOUND_VOLUME']))
+    return max(0.0, min(volume, 100.0)) / 100
 
 
 def _topup_sound(amount: float) -> str:

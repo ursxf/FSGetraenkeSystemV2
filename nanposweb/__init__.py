@@ -35,6 +35,8 @@ def create_app(test_config: Optional[dict] = None) -> Flask:  # noqa: C901
         FAVORITES_DISPLAY=3,  # Amount of favorite products which should get highlighted
         FAVORITES_DAYS=100,  # Timespan for calculation of favorite products in Days
         NFC_API_KEY=None,  # Shared secret for Raspberry Pi NFC clients; set to a long random string to enable
+        GAMBLE_WINDOW_SEC=300,  # A purchase can be gambled on the terminal up to this many seconds after it was booked
+        GAMBLE_MAX_FACTOR=500,  # Highest price factor of a gamble in percent
         STATS_TIMEZONE='Europe/Berlin',  # Timezone used to group purchases by day/hour in the statistics
     )
     if nanposweb_app.debug:
@@ -127,6 +129,12 @@ def create_app(test_config: Optional[dict] = None) -> Flask:  # noqa: C901
         """Create the cards table and move the old single card of every user into it."""
         moved = migrate_legacy_cards()
         print(f'Moved {moved} card(s) into the cards table.')  # noqa: T201
+
+    @nanposweb_app.cli.command('create-tables')
+    def create_tables() -> None:
+        """Create tables that are new in this version (e.g. gambles), existing ones stay untouched."""
+        db.create_all()
+        print('All tables exist.')  # noqa: T201
 
     # blueprint for auth routes in our nanposweb_app
     nanposweb_app.register_blueprint(auth_bp)

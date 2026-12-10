@@ -78,6 +78,36 @@ TOPUP_BIG_THRESHOLD = 30
 TOPUP_SOUND_FILE = 'sounds/kaching.mp3'
 TOPUP_BIG_SOUND_FILE = 'sounds/money.mp3'
 
+# ---- Gambling -----------------------------------------------------------
+
+# Chance in percent that buying a single drink is followed by the question
+# "Willst du zocken?" (0 = never).  Needs a nanposweb server with /api/nfc/gamble.
+GAMBLE_CHANCE = 10
+
+# Games, one is picked at random: wheel (Glücksrad), slots (einarmiger
+# Bandit), scratch (Rubbellos), cups (Hütchenspiel)
+GAMBLE_GAMES = ['wheel', 'slots', 'scratch', 'cups']
+
+# Possible outcomes.  factor = share of the price paid in the end (0 = free,
+# 0.5 = half, 2 = double, at most 5, steps of 0.01), weight = relative chance.
+# The average factor (sum of factor * weight / sum of weights) must be at least
+# 1, so the drinks fund never loses money – otherwise gambling stays off and the
+# log says why.  The default averages 1.1: the fund keeps 10 %.
+# Optional: 'symbol': '🍺' for the symbol on the slot machine and scratch card.
+GAMBLE_OUTCOMES = [
+    {'label': 'Gratis', 'factor': 0, 'weight': 30},
+    {'label': 'Halber Preis', 'factor': 0.5, 'weight': 10},
+    {'label': 'Glück gehabt', 'factor': 1, 'weight': 15},
+    {'label': 'Doppelter Preis', 'factor': 2, 'weight': 45},
+]
+
+# No offer when the balance after the purchase is at or below this value
+# (euros).  None offers it to everyone.
+GAMBLE_MIN_BALANCE = -30
+
+# Seconds until an unanswered offer counts as "no"
+GAMBLE_OFFER_TIMEOUT = 15
+
 # ---- Display behaviour (Hardware) --------------------------------------
 
 # GPIO pin for a PIR motion sensor (e.g. 17). Set to None to disable.

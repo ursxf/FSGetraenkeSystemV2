@@ -89,6 +89,18 @@ class NFCApiClient:
         """
         return self._post('/api/nfc/purchase', {'card_uid': card_uid, 'product_id': product_id})  # type: ignore[return-value]
 
+    def gamble(self, card_uid: str, revenue_id: int, factor: int, game: str) -> dict[str, Any]:
+        """Book the outcome of a gamble on the purchase *revenue_id*.
+
+        *factor* is the share of the price paid in the end in percent (0 = free,
+        200 = double).  Returns ``{success, amount, new_balance}`` where
+        ``amount`` is the booked difference, both in cents.
+        """
+        return self._post(
+            '/api/nfc/gamble',
+            {'card_uid': card_uid, 'revenue_id': revenue_id, 'factor': factor, 'game': game},
+        )  # type: ignore[return-value]
+
     def get_users(self, admin_card_uid: str) -> list[dict[str, Any]]:
         """Return all users with balances for the admin panel.
 

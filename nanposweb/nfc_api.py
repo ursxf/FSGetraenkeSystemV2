@@ -14,11 +14,12 @@ from functools import wraps
 from typing import Any, Union
 
 from flask import Blueprint, current_app, jsonify, request
+from sqlalchemy.exc import IntegrityError
 from werkzeug.wrappers import Response
 
 from .db import db
 from .db.helpers import get_balance, get_user_by_card
-from .db.models import Product, Revenue, User
+from .db.models import GAME_NAMES, Gamble, Product, Revenue, User
 
 nfc_api_bp = Blueprint('nfc_api', __name__, url_prefix='/api/nfc')
 
@@ -133,9 +134,10 @@ def purchase() -> Response:
     Response body (200)::
 
         {"success": true, "product_name": "Club Mate", "amount": 150,
-         "new_balance": 1100}
+         "new_balance": 1100, "revenue_id": 42}
 
-    ``amount`` and ``new_balance`` are in **cents**.
+    ``amount`` and ``new_balance`` are in **cents**.  ``revenue_id`` can be
+    passed to ``/gamble``.
     """
     data = request.get_json(silent=True) or {}
     if 'card_uid' not in data or 'product_id' not in data:
@@ -158,7 +160,73 @@ def purchase() -> Response:
         'product_name': product.name,
         'amount': product.price,
         'new_balance': get_balance(user.id),
+        'revenue_id': rev.id,
     })
+
+
+@nfc_api_bp.route('/gamble', methods=['POST'])
+@_require_api_key
+def gamble() -> Response:
+    """Book the outcome of a gamble on a purchase that was just made.
+
+    The terminal decides the outcome, this books the difference so the user
+    pays ``factor`` percent of the price in the end.  Every purchase can be
+    gambled once, shortly after it was made, and the result cannot be undone
+    with quick cancel.
+
+    Request body::
+
+        {"card_uid": "04AABBCC", "revenue_id": 42, "factor": 200, "game": "wheel"}
+
+    Response body (200)::
+
+        {"success": true, "amount": -150, "new_balance": 950}
+
+    ``amount`` (the booked difference) and ``new_balance`` are in **cents**.
+    """
+    data = request.get_json(silent=True) or {}
+    required_fields = ('card_uid', 'revenue_id', 'factor', 'game')
+    if not all(k in data for k in required_fields):
+        return jsonify({'error': f'{", ".join(required_fields)} required'}), 400  # type: ignore[return-value]
+
+    try:
+        revenue_id = int(data['revenue_id'])
+        factor = int(data['factor'])
+    except (TypeError, ValueError):
+        return jsonify({'error': 'revenue_id and factor must be integers'}), 400  # type: ignore[return-value]
+    if not 0 <= factor <= current_app.config.get('GAMBLE_MAX_FACTOR', 500):
+        return jsonify({'error': 'factor out of range'}), 400  # type: ignore[return-value]
+    game = str(data['game'])
+    if game not in GAME_NAMES:
+        return jsonify({'error': 'Unknown game'}), 400  # type: ignore[return-value]
+
+    user: User | None = get_user_by_card(str(data['card_uid']))
+    if user is None:
+        return jsonify({'error': 'Card not registered'}), 404  # type: ignore[return-value]
+
+    purchase: Revenue | None = db.session.get(Revenue, revenue_id)
+    if purchase is None or purchase.user != user.id or purchase.product is None or purchase.amount >= 0:
+        return jsonify({'error': 'Purchase not found'}), 404  # type: ignore[return-value]
+    if purchase.age.total_seconds() > current_app.config.get('GAMBLE_WINDOW_SEC', 300):
+        return jsonify({'error': 'Purchase is too old to gamble'}), 409  # type: ignore[return-value]
+    if Gamble.query.filter_by(purchase=purchase.id).first() is not None:
+        return jsonify({'error': 'Purchase was already gambled'}), 409  # type: ignore[return-value]
+
+    price = -purchase.amount
+    difference = price - round(price * factor / 100)
+    booking = None
+    if difference:
+        booking = Revenue(user=user.id, product=None, amount=difference)
+        db.session.add(booking)
+        db.session.flush()
+    db.session.add(Gamble(purchase=purchase.id, revenue=booking.id if booking else None, game=game, factor=factor))
+    try:
+        db.session.commit()
+    except IntegrityError:  # gambled twice at the same time
+        db.session.rollback()
+        return jsonify({'error': 'Purchase was already gambled'}), 409  # type: ignore[return-value]
+
+    return jsonify({'success': True, 'amount': difference, 'new_balance': get_balance(user.id)})
 
 
 @nfc_api_bp.route('/users', methods=['POST'])
