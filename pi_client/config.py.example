@@ -81,7 +81,7 @@ TOPUP_BIG_SOUND_FILE = 'sounds/money.mp3'
 # ---- Gambling -----------------------------------------------------------
 
 # Chance in percent that buying a single drink is followed by the question
-# "Willst du zocken?" (0 = never).  Needs a nanposweb server with /api/nfc/gamble.
+# "Willst du zocken?" (0 = never).
 GAMBLE_CHANCE = 10
 
 # Games, one is picked at random: wheel (Glücksrad), slots (einarmiger
@@ -107,6 +107,12 @@ GAMBLE_MIN_BALANCE = -30
 
 # Seconds until an unanswered offer counts as "no"
 GAMBLE_OFFER_TIMEOUT = 15
+
+# Fake mode (default): the whole game, but in the end everybody pays the normal
+# price and a screen explains that gambling is not allowed in Germany
+# (§ 284 StGB).  Nothing extra is booked, the server needs no update for it.
+# False: the outcome is really booked (needs nanposweb with /api/nfc/gamble).
+GAMBLE_FAKE = True
 
 # ---- Display behaviour (Hardware) --------------------------------------
 

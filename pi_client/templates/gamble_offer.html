@@ -56,7 +56,7 @@
                     <div class="countdown" style="--t: {{ timeout }}s"><i></i></div>
                 </div>
             </div>
-            <div class="fine">Das Spiel wird zufällig ausgewählt. Das Ergebnis wird sofort gebucht.</div>
+            <div class="fine">Das Spiel wird zufällig ausgewählt.{% if not fake %} Das Ergebnis wird sofort gebucht.{% endif %}</div>
         </div>
     </div>
 </div>

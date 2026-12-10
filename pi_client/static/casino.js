@@ -130,6 +130,14 @@ const Casino = (() => {
             for (let i = 0; i < 6; i++) sfx.coin(0.6 + i * 0.15);
         },
         even() { [784, 988, 1175].forEach((f, i) => tone(f, 0.35, { at: i * 0.14, vol: 0.16, type: 'triangle' })); },
+        gavel() {   /* the judge's hammer, three times */
+            [0, 0.35, 0.7].forEach((at) => {
+                tone(180, 0.18, { at, type: 'sine', slide: 70, vol: 0.6 });
+                noise(0.12, { at, freq: 900, q: 0.7, vol: 0.4 });
+            });
+            tone(1047, 0.25, { at: 1.15, type: 'triangle', vol: 0.12 });
+            tone(784, 0.6, { at: 1.35, type: 'triangle', vol: 0.12 });
+        },
         lose() {   /* wah wah wah waaah */
             [[392, 0.45], [370, 0.45], [349, 0.45], [330, 1.5]].forEach(([f, d], i) =>
                 tone(f, d, { at: i * 0.5, type: 'sawtooth', vol: 0.22, lowpass: 1200, vibrato: i === 3 ? 5 : 0, attack: 0.04 }));
@@ -278,12 +286,15 @@ const Casino = (() => {
         outcome.textContent = `${o.symbol} ${o.label} ${o.symbol}`;
         outcome.className = `outcome cat-${cat}`;
         const price = data.price;
+        const pay = data.fake ? data.would_pay : data.paid;   // the fake mode shows the outcome as if it counted
         let line;
-        if (data.paid === 0) line = `Dein ${data.product} geht aufs Haus! Du bekommst ${euro(price)} zurück.`;
-        else if (data.paid === price) line = `Du zahlst ganz normal ${euro(price)} für ${data.product}.`;
-        else line = `Du zahlst ${euro(data.paid)} statt ${euro(price)} für ${data.product}.`;
-        box.querySelector('.detail').innerHTML = '';
-        box.querySelector('.detail').append(line, document.createElement('br'), `Neues Guthaben: ${euro(data.new_balance)}`);
+        if (pay === 0) line = `Dein ${data.product} geht aufs Haus! Du bekommst ${euro(price)} zurück.`;
+        else if (pay === price) line = `Du zahlst ganz normal ${euro(price)} für ${data.product}.`;
+        else line = `Du zahlst ${euro(pay)} statt ${euro(price)} für ${data.product}.`;
+        const detail = box.querySelector('.detail');
+        detail.innerHTML = '';
+        detail.append(line);
+        if (!data.fake) detail.append(document.createElement('br'), `Neues Guthaben: ${euro(data.new_balance)}`);
         box.classList.add('show');
         const stage = document.querySelector('.stage');
         if (cat === 'jackpot') {
@@ -306,8 +317,35 @@ const Casino = (() => {
             document.body.appendChild(flash);
             stage.classList.add('shake');
         }
+        if (data.fake && pay !== price) {
+            let shown = false;
+            const legal = () => {
+                if (shown) return;
+                shown = true;
+                showLegal(data, box);
+            };
+            box.querySelector('button').addEventListener('click', legal);
+            setTimeout(legal, 6000);
+        } else {
+            box.querySelector('button').addEventListener('click', goIdle);
+            setTimeout(goIdle, 12000);
+        }
+    }
+
+    /* Fake mode: the outcome does not count, the normal price stays */
+    function showLegal(data, result) {
+        const box = document.getElementById('legal');
+        box.querySelector('.detail').append(
+            `Du zahlst ganz normal ${euro(data.paid)} für ${data.product}.`,
+            document.createElement('br'),
+            `Neues Guthaben: ${euro(data.new_balance)}`,
+        );
+        result.classList.remove('show');
+        document.querySelector('.stage').classList.remove('shake');
+        box.classList.add('show');
+        sfx.gavel();
         box.querySelector('button').addEventListener('click', goIdle);
-        setTimeout(goIdle, 12000);
+        setTimeout(goIdle, 14000);
     }
 
     function shuffle(list) {

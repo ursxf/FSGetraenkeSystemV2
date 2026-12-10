@@ -130,3 +130,11 @@ body::before {
 @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 25; }
 .hint { font-size: 34px; color: rgba(255, 255, 255, .85); text-align: center; }
+
+/* ---- fake mode: why the outcome does not count ------------------------------ */
+.result.legal { z-index: 21; background: radial-gradient(circle at 50% 40%, rgba(20, 30, 70, .92), rgba(0, 0, 10, .97)); }
+.result.legal .legal-icon { font-size: 170px; transform: scale(0); }
+.result.legal.show .legal-icon { animation: popin .7s cubic-bezier(.2, 1.6, .4, 1) forwards, gavel 1.05s .1s ease-in 1; }
+@keyframes gavel { 0%, 33%, 66%, 100% { rotate: 0deg; } 16%, 50%, 83% { rotate: -25deg; } }
+.result.legal .headline { font-size: 130px; }
+.result.legal .outcome { font-size: 46px; font-weight: 700; line-height: 1.35; color: #fff; max-width: 1700px; }

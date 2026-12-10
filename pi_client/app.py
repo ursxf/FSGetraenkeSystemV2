@@ -123,6 +123,10 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     'GAMBLE_MIN_BALANCE': -30,
     # Seconds until an unanswered offer counts as "no"
     'GAMBLE_OFFER_TIMEOUT': 15,
+    # Only play for show: the whole game, but in the end the normal price is
+    # paid and a screen explains that gambling is not allowed in Germany.
+    # Nothing is booked, so this also works with an older server.
+    'GAMBLE_FAKE': True,
 }
 
 GAMBLE_GAMES = ('wheel', 'slots', 'scratch', 'cups')
@@ -568,7 +572,7 @@ def index() -> Union[str, Response]:
             timeout = int(_config.get('GAMBLE_OFFER_TIMEOUT', _DEFAULT_CONFIG['GAMBLE_OFFER_TIMEOUT']))
             return render_template('gamble_offer.html', gamble=gamble, user_name=user_name,
                                    outcomes=_gamble_view(_gamble_outcomes() or []), timeout=timeout,
-                                   volume=_sound_volume())
+                                   volume=_sound_volume(), fake=_gamble_fake())
         return render_template('gamble.html', gamble=gamble, user_name=user_name, volume=_sound_volume())
     if mode in ('success', 'error'):
         with _state_lock:
@@ -727,12 +731,17 @@ def purchase() -> Response:
 # ---------------------------------------------------------------------------
 
 
+def _gamble_fake() -> bool:
+    return bool(_config.get('GAMBLE_FAKE', _DEFAULT_CONFIG['GAMBLE_FAKE']))
+
+
 def _gamble_outcomes() -> Optional[list[dict[str, Any]]]:
     """Return the configured outcomes with the factor in percent.
 
     Returns None – gambling is off – when the config is invalid or the average
     factor is below 1, i.e. when the drinks fund could lose money.  Exact
-    fractions avoid rounding errors in that check.
+    fractions avoid rounding errors in that check.  In the fake mode no money
+    moves, so only the format is checked there.
     """
     raw = _config.get('GAMBLE_OUTCOMES', _DEFAULT_CONFIG['GAMBLE_OUTCOMES'])
     outcomes = []
@@ -751,7 +760,7 @@ def _gamble_outcomes() -> Optional[list[dict[str, Any]]]:
         return None
     total = sum(o['weight'] for o in outcomes)
     expected = sum(o['factor'] * o['weight'] for o in outcomes) / total
-    if expected < 100:  # noqa: PLR2004
+    if expected < 100 and not _gamble_fake():  # noqa: PLR2004
         logger.error('GAMBLE_OUTCOMES: the average factor is %.3f, below 1 – gambling is off', expected / 100)
         return None
     return outcomes
@@ -774,8 +783,10 @@ def _gamble_games() -> list[str]:
 def _offer_gamble(result: dict[str, Any]) -> bool:
     """Decide whether the purchase in *result* is followed by the gamble offer."""
     chance = float(_config.get('GAMBLE_CHANCE', _DEFAULT_CONFIG['GAMBLE_CHANCE']) or 0)
-    if chance <= 0 or 'revenue_id' not in result or result['amount'] <= 0:
-        return False  # off, or a server without gambling
+    if chance <= 0 or result['amount'] <= 0:
+        return False
+    if 'revenue_id' not in result and not _gamble_fake():
+        return False  # a server without gambling
     min_balance = _config.get('GAMBLE_MIN_BALANCE', _DEFAULT_CONFIG['GAMBLE_MIN_BALANCE'])
     if min_balance is not None and result['new_balance'] <= round(float(min_balance) * 100):
         return False
@@ -799,7 +810,8 @@ def gamble_play() -> Response:
     """Decide the outcome and book it, the game only shows it afterwards.
 
     Booking first means the outcome cannot be escaped by waiting, reloading or
-    walking away during the animation.
+    walking away during the animation.  In the fake mode nothing is booked:
+    the purchase stays at the normal price.
     """
     with _state_lock:
         gamble = _state['gamble']
@@ -812,27 +824,34 @@ def gamble_play() -> Response:
 
     outcomes = _gamble_outcomes()
     games = _gamble_games()
-    if not outcomes or not games or not uid or _api_client is None:
+    fake = _gamble_fake()
+    if not outcomes or not games or not uid or (_api_client is None and not fake):
         _set_state(mode='success')
         return redirect(url_for('index'))
 
     game = _rng.choice(games)
     index = _rng.choices(range(len(outcomes)), weights=[float(o['weight']) for o in outcomes])[0]
-    try:
-        booked = _api_client.gamble(uid, gamble['revenue_id'], outcomes[index]['factor'], game)
-    except APIError as exc:
-        logger.warning('gamble failed: %s', exc)
-        _set_state(mode='success', message=f'{message}\n\nZocken ging leider nicht ({exc}), es bleibt beim normalen Preis.')
-        return redirect(url_for('index'))
+    factor = outcomes[index]['factor']
+    if fake:
+        booked = {'amount': 0, 'new_balance': gamble['balance']}
+    else:
+        try:
+            booked = _api_client.gamble(uid, gamble['revenue_id'], factor, game)  # type: ignore[union-attr]
+        except APIError as exc:
+            logger.warning('gamble failed: %s', exc)
+            _set_state(mode='success', message=f'{message}\n\nZocken ging leider nicht ({exc}), es bleibt beim normalen Preis.')
+            return redirect(url_for('index'))
 
     gamble.update(
         game=game,
         outcomes=_gamble_view(outcomes),
         outcome=index,
+        fake=fake,
+        would_pay=round(gamble['price'] * factor / 100),  # what the outcome means without the fake mode
         paid=gamble['price'] - booked['amount'],
         new_balance=booked['new_balance'],
     )
-    logger.info('gamble: %s on %s, factor %d%%', game, gamble['product'], outcomes[index]['factor'])
+    logger.info('gamble%s: %s on %s, factor %d%%', ' (fake)' if fake else '', game, gamble['product'], factor)
     _set_state(mode='gamble', gamble=gamble)
     _refresh_debtors_async()
     return redirect(url_for('index'))

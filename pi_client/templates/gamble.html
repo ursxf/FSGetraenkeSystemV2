@@ -19,6 +19,14 @@
         <div class="detail"></div>
         <div class="actions"><button class="btn-casino">Weiter</button></div>
     </div>
+    <div class="result legal" id="legal">
+        <div class="legal-icon">⚖️</div>
+        <div class="headline gold-text">Moment mal …</div>
+        <div class="outcome">Leider ist Glücksspiel in Deutschland nach § 284 StGB verboten,<br>
+            weshalb wir keinen Gratis-, halben oder doppelten Preis machen dürfen.</div>
+        <div class="detail"></div>
+        <div class="actions"><button class="btn-casino">Weiter</button></div>
+    </div>
 </div>
 <script src="{{ url_for('static', filename='casino.js') }}"></script>
 <script src="{{ url_for('static', filename='games.js') }}"></script>
@@ -29,7 +37,7 @@
     Casino.bulbs(document.getElementById('cabinet'));
     Games.start(gamble);
     /* the outcome is already booked: never stay here forever */
-    setTimeout(Casino.goIdle, 55000);
+    setTimeout(Casino.goIdle, 70000);
 </script>
 </body>
 </html>
